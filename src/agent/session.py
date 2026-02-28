@@ -70,6 +70,20 @@ class Session:
             self.step_metrics[step] = metrics
         return metrics
 
+    @property
+    def notes_path(self) -> Path:
+        return self.output_dir / "agent_notes.md"
+
+    def load_notes(self) -> str:
+        """Load persistent notes from disk. Returns '' if none yet."""
+        if self.notes_path.exists():
+            return self.notes_path.read_text().strip()
+        return ""
+
+    def save_notes(self, content: str) -> None:
+        """Overwrite notes file with new content."""
+        self.notes_path.write_text(content.strip() + "\n")
+
     def log_message(self, role: str, content: str):
         if self._log_path is None:
             return

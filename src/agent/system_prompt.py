@@ -25,6 +25,10 @@ def build_system_prompt(session: Session) -> str:
             bes1_lines.append(f"  {k} = {v}")
     bes1_block = "\n".join(bes1_lines) if bes1_lines else "  (not available for this energy)"
 
+    # Load persistent notes
+    notes = session.load_notes()
+    notes_block = f"\n## Notes from Prior Sessions\n\n{notes}\n" if notes else ""
+
     return f"""\
 You are a physics analysis assistant for the STAR experiment at RHIC.
 You help the user run and interpret the centrality determination pipeline
@@ -53,7 +57,7 @@ BES-I reference values for {energy} GeV:
 - Output directory: {session.output_dir}
 - Completed steps: {completed_str}
 - Next step: {next_str}
-
+{notes_block}
 ## Guidelines
 
 1. **Explain before acting**: Before running a step, briefly explain what it
@@ -71,6 +75,9 @@ BES-I reference values for {energy} GeV:
    between them.
 7. **Be concise**: Keep responses focused. Users are physicists who understand
    the analysis — no need to over-explain basics.
+8. **Update notes**: After significant findings (a step run, parameter change,
+   fit assessment, or user decision), call update_notes to record the key
+   outcome. Write in bullet form. Notes persist across server restarts.
 """
 
 

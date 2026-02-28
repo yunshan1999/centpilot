@@ -307,6 +307,15 @@ def tool_compare_with_reference(args: dict, session: Session) -> str:
     return "\n".join(lines)
 
 
+def tool_update_notes(args: dict, session: Session) -> str:
+    """Write persistent notes to disk (overwrites prior content)."""
+    content = args.get("content", "").strip()
+    if not content:
+        return "Error: content is empty."
+    session.save_notes(content)
+    return f"Notes saved to {session.notes_path} ({len(content)} chars)."
+
+
 def tool_request_code_change(args: dict, session: Session) -> str:
     """Delegate to the programmer agent. Returns proposed changes."""
     from .programmer import Programmer
@@ -480,6 +489,25 @@ TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "update_notes",
+        "description": (
+            "Write persistent notes to disk. These notes are injected into "
+            "the system prompt at the start of every session, giving you memory "
+            "across server restarts. Overwrite the full notes each time — include "
+            "all prior notes plus new additions. Use bullet points."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "string",
+                    "description": "Full notes content in markdown bullet form.",
+                },
+            },
+            "required": ["content"],
+        },
+    },
+    {
         "name": "request_code_change",
         "description": (
             "Request a code change via the programmer agent (Claude Sonnet). "
@@ -510,6 +538,7 @@ TOOL_DECLARATIONS = [
 # ---------------------------------------------------------------------------
 
 _TOOL_MAP = {
+    "update_notes": tool_update_notes,
     "get_pipeline_status": tool_get_pipeline_status,
     "run_pipeline_step": tool_run_pipeline_step,
     "get_step_metrics": tool_get_step_metrics,
