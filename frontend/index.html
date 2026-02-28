@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centrality Pipeline Agent</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --bg2: #16213e;
+    --bg3: #0f3460;
+    --text: #e0e0e0;
+    --text2: #a0a0b0;
+    --accent: #e94560;
+    --green: #4ecca3;
+    --yellow: #f0c040;
+    --blue: #5b9bd5;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid #2a2a4a;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    flex-shrink: 0;
+  }
+
+  .sidebar h2 {
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .sidebar .energy-badge {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  .sidebar .energy-badge strong {
+    color: var(--yellow);
+    font-size: 18px;
+  }
+
+  .step-list { list-style: none; }
+  .step-list li {
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-family: var(--mono);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-list li .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #555;
+    flex-shrink: 0;
+  }
+  .step-list li.done .dot { background: var(--green); }
+  .step-list li.next .dot { background: var(--yellow); }
+  .step-list li.done { color: var(--green); }
+  .step-list li.next { color: var(--yellow); background: rgba(240,192,64,0.08); }
+
+  .sidebar .session-controls {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sidebar select, .sidebar button {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #3a3a5a;
+    background: var(--bg3);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .sidebar button:hover { background: var(--accent); }
+
+  /* Main chat area */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .chat-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid #2a2a4a;
+    font-size: 14px;
+    color: var(--text2);
+    background: var(--bg2);
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .msg {
+    max-width: 85%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+
+  .msg.user {
+    align-self: flex-end;
+    background: var(--bg3);
+    border: 1px solid #3a3a5a;
+  }
+
+  .msg.assistant {
+    align-self: flex-start;
+    background: #1e2746;
+    border: 1px solid #2a3a5a;
+  }
+
+  .msg.error {
+    align-self: center;
+    background: #3a1a1a;
+    border: 1px solid #5a2a2a;
+    color: #ff8080;
+  }
+
+  .msg img {
+    max-width: 100%;
+    border-radius: 8px;
+    margin-top: 8px;
+  }
+
+  .msg code {
+    font-family: var(--mono);
+    background: rgba(0,0,0,0.3);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+
+  .msg pre {
+    background: rgba(0,0,0,0.3);
+    padding: 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 8px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .msg .thinking {
+    color: var(--text2);
+    font-style: italic;
+  }
+
+  /* Input area */
+  .input-area {
+    padding: 16px 20px;
+    border-top: 1px solid #2a2a4a;
+    background: var(--bg2);
+    display: flex;
+    gap: 10px;
+  }
+
+  .input-area textarea {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #3a3a5a;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    resize: none;
+    min-height: 42px;
+    max-height: 200px;
+  }
+  .input-area textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .input-area button {
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .input-area button:hover { opacity: 0.9; }
+  .input-area button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Loading indicator */
+  .loading {
+    display: none;
+    align-self: flex-start;
+    padding: 12px 16px;
+    color: var(--text2);
+    font-style: italic;
+  }
+  .loading.active { display: block; }
+  .loading::after {
+    content: '';
+    animation: dots 1.5s infinite;
+  }
+  @keyframes dots {
+    0%, 20% { content: '.'; }
+    40% { content: '..'; }
+    60%, 100% { content: '...'; }
+  }
+
+  /* Code change modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid #3a3a5a;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 700px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 12px; color: var(--accent); }
+  .modal pre {
+    background: #0d1117;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    overflow-x: auto;
+    margin: 12px 0;
+  }
+  .modal .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .modal .actions button {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .modal .btn-approve { background: var(--green); color: #111; }
+  .modal .btn-reject { background: #555; color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h2>Pipeline Status</h2>
+  <div class="energy-badge" id="energy-badge">
+    <div>Energy</div>
+    <strong id="energy-label">--</strong>
+    <div style="font-size:11px; color:var(--text2)" id="energy-sub"></div>
+  </div>
+  <ul class="step-list" id="step-list">
+    <li id="sl-step1"><span class="dot"></span>Step 1: Pileup rejection</li>
+    <li id="sl-step2"><span class="dot"></span>Step 2: Lumi correction</li>
+    <li id="sl-step3"><span class="dot"></span>Step 3: Vz correction</li>
+    <li id="sl-step4"><span class="dot"></span>Step 4: Glauber fit</li>
+    <li id="sl-step5"><span class="dot"></span>Step 5: Centrality</li>
+  </ul>
+  <div class="session-controls">
+    <select id="energy-select">
+      <option value="7p7">7.7 GeV</option>
+      <option value="11p5">11.5 GeV</option>
+      <option value="14p5">14.5 GeV</option>
+      <option value="19p6">19.6 GeV</option>
+      <option value="27">27 GeV</option>
+      <option value="39">39 GeV</option>
+      <option value="54p4">54.4 GeV</option>
+      <option value="62p4">62.4 GeV</option>
+      <option value="200">200 GeV</option>
+    </select>
+    <button onclick="startSession()">Start Session</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <div class="chat-header" id="chat-header">
+    Start a session to begin.
+  </div>
+  <div class="messages" id="messages">
+    <div class="msg assistant">
+      Welcome! Select an energy and click "Start Session" to begin.
+      I can help you run the centrality pipeline, inspect results, and compare with references.
+    </div>
+  </div>
+  <div class="loading" id="loading">Thinking</div>
+  <div class="input-area">
+    <textarea id="input" placeholder="Ask about the pipeline, request a step run, or view plots..."
+              rows="1" onkeydown="handleKey(event)" disabled></textarea>
+    <button id="send-btn" onclick="sendMessage()" disabled>Send</button>
+  </div>
+</div>
+
+<!-- Code change modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3>Proposed Code Change</h3>
+    <div id="modal-summary"></div>
+    <pre id="modal-diff"></pre>
+    <div class="actions">
+      <button class="btn-approve" onclick="approveChange(true)">Approve</button>
+      <button class="btn-reject" onclick="approveChange(false)">Reject</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send-btn');
+const loadingEl = document.getElementById('loading');
+
+let sessionActive = false;
+
+async function startSession() {
+  const energy = document.getElementById('energy-select').value;
+  try {
+    const res = await fetch('/api/session', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({energy}),
+    });
+    const data = await res.json();
+    sessionActive = true;
+    inputEl.disabled = false;
+    sendBtn.disabled = false;
+    document.getElementById('chat-header').textContent =
+      `Session: Au+Au @ ${data.energy_gev} GeV`;
+    document.getElementById('energy-label').textContent = `${data.energy_gev} GeV`;
+    document.getElementById('energy-sub').textContent = `label: ${data.energy}`;
+    updateStepList(data.completed_steps, data.next_step);
+    addMessage('assistant',
+      `Session started for ${data.energy_gev} GeV. ` +
+      `${data.completed_steps.length}/5 steps complete. ` +
+      (data.next_step ? `Next: ${data.next_step}.` : 'All steps complete.') +
+      `\n\nTry: "what is the pipeline status?" or "show me the step 4 plots"`);
+    inputEl.focus();
+  } catch (e) {
+    addMessage('error', `Failed to start session: ${e.message}`);
+  }
+}
+
+function updateStepList(completed, nextStep) {
+  const steps = ['step1','step2','step3','step4','step5'];
+  steps.forEach(s => {
+    const el = document.getElementById('sl-' + s);
+    el.className = '';
+    if (completed.includes(s)) el.className = 'done';
+    else if (s === nextStep) el.className = 'next';
+  });
+}
+
+async function refreshStatus() {
+  try {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    updateStepList(data.completed_steps, data.next_step);
+  } catch (e) {}
+}
+
+function addMessage(role, content) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  // Basic markdown: code blocks, inline code, bold
+  let html = escapeHtml(content);
+  // Code blocks
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g,
+    (_, lang, code) => `<pre>${code}</pre>`);
+  // Inline code
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Bold
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+  div.innerHTML = html;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+
+function addImage(base64Data, mimeType) {
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  const img = document.createElement('img');
+  img.src = `data:${mimeType};base64,${base64Data}`;
+  div.appendChild(img);
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || !sessionActive) return;
+
+  addMessage('user', text);
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendBtn.disabled = true;
+  loadingEl.classList.add('active');
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text}),
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // keep incomplete line
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const data = JSON.parse(line.slice(6));
+          if (data.type === 'text') {
+            addMessage('assistant', data.content);
+          } else if (data.type === 'image') {
+            addImage(data.data, data.mime_type);
+          } else if (data.type === 'error') {
+            addMessage('error', data.content);
+          }
+        } catch (e) {}
+      }
+    }
+
+    refreshStatus();
+
+  } catch (e) {
+    addMessage('error', `Request failed: ${e.message}`);
+  } finally {
+    sendBtn.disabled = false;
+    loadingEl.classList.remove('active');
+    inputEl.focus();
+  }
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+  // Auto-resize
+  setTimeout(() => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + 'px';
+  }, 0);
+}
+
+async function approveChange(approved) {
+  document.getElementById('modal-overlay').classList.remove('active');
+  try {
+    const res = await fetch('/api/approve-change', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({approved}),
+    });
+    const data = await res.json();
+    addMessage('assistant',
+      approved ? `Code change applied: ${JSON.stringify(data.details)}`
+               : 'Code change rejected.');
+  } catch (e) {
+    addMessage('error', `Failed to process change: ${e.message}`);
+  }
+}
+
+function showCodeChangeModal(summary, diff) {
+  document.getElementById('modal-summary').textContent = summary;
+  document.getElementById('modal-diff').textContent = diff;
+  document.getElementById('modal-overlay').classList.add('active');
+}
+</script>
+
+</body>
+</html>
