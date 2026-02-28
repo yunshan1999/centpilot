@@ -1,0 +1,56 @@
+# =============================================================================
+# Energy-specific overrides for Au+Au @ sqrt(s_NN) = 7.7 GeV
+# Run 21, P22ib production
+# =============================================================================
+
+energy_gev: 7.7
+input_file: "event_tree_7GeV.root"
+input_tree_name: "tr"
+
+bad_run_file: "bad_runs/bad_runs_7p7.txt"
+
+columns:
+  run_id:    "Run"
+  vz:        "pVz"
+  vx:        "pVx"
+  vy:        "pVy"
+  refmult:   "RefMult"
+  tof_match: "Ntofmatch"
+  bbc_rate:  "BBCco"
+  zdc_rate:  "ZDCcoin"
+
+cuts:
+  vz_max_cm: 145.0
+
+glauber:
+  sigma_nn_mb: 30.0   # ~30 mb at 7.7 GeV
+  method: "grid_search"
+
+  # Nominal parameters for pre-MCMC sanity check (BES-I 7.7 GeV reference)
+  nominal_params:
+    npp: 0.89
+    k:   2.0
+    x:   0.12
+    eff: 0.039
+
+  grid_search:
+    npp: [0.80, 1.00]
+    k:   [2.00, 4.00]
+    x:   [0.10, 0.20]
+    eff: [0.00, 0.05]
+
+  mcmc:
+    init_npp: 0.9
+    init_k:   3.0
+    init_x:   0.15
+    init_eff: 0.02
+    prior_npp: [0.8, 1.0]
+    prior_k:   [0.0, 20.0]
+    prior_x:   [0.10, 0.20]
+    prior_eff: [0.00, 0.05]
+
+bes1_reference:
+  npp: 0.89
+  k: 2.0
+  x: 0.12
+  eff: 0.039

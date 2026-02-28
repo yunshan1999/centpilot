@@ -1,0 +1,54 @@
+# --- Data files (large, not versioned) ---
+*.root
+*.hdf5
+*.h5
+*.npz
+*.npy
+data/
+
+# --- Pipeline output ---
+output/
+plots/
+results/
+checkpoints/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+*.so
+
+# --- Logs ---
+*.log
+*.jsonl
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+*.ipynb
+
+# --- Environment ---
+.env
+.venv/
+venv/
+env/
+
+# --- Editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Claude Code local settings ---
+.claude/
+
+# --- Misc ---
+siyuan.jpg
+ZuowenLiu_Centrality_7p7GeV_20230718.pdf

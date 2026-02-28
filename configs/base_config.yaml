@@ -1,0 +1,165 @@
+# =============================================================================
+# Base configuration — defaults shared across all energies.
+# Energy-specific YAML files override only what differs.
+# =============================================================================
+
+# --- Identity ---
+energy_gev: null         # Must be set per energy
+system: "AuAu"
+
+# --- Input data ---
+input_file: null         # Path to ROOT or text file; set per energy
+input_format: "root"     # "root" or "text"
+input_tree_name: "tree"  # ROOT TTree name (ignored for text)
+
+# Column names in the data (override per energy if branch names differ).
+# vr can be either a direct branch, or computed from vx+vy automatically.
+# bbc_rate and zdc_rate are optional; set to null to skip luminosity correction.
+columns:
+  run_id:    "runId"
+  vz:        "Vz"
+  vx:        "Vx"        # used to compute vr = sqrt(vx^2 + vy^2)
+  vy:        "Vy"
+  refmult:   "RefMult"
+  tof_match: "nBTOFMatch"
+  bbc_rate:  null        # BBC coincidence rate (BBCco); null = skip
+  zdc_rate:  null        # ZDC coincidence rate (ZDCcoin); null = skip
+
+# --- Step 0: Event cuts ---
+bad_run_file: null       # Path to bad run list; set per energy
+cuts:
+  vr_max_cm: 2.0
+  vz_max_cm: 145.0
+
+# --- Step 2: Luminosity correction ---
+lumi_correction:
+  bbc_n_bins: 100           # rate bins for BBC profile
+  zdc_n_bins: 50            # rate bins for ZDC profile
+  refmult_cut: 20           # RefMult > this for significance test profile
+  variation_threshold: 5.0  # max allowed <RefMult> variation before correction flagged
+  weight_clip: [0.5, 2.0]   # clip per-event weights to this range
+  rate_reference: "mean"    # reference rate point: "mean" or "median"
+
+# --- Step 1: Pileup rejection ---
+pileup:
+  # Broad Vz bins for 2D analysis
+  vz_bin_edges: [-145, -87, -29, 29, 87, 145]   # 5 bins
+  # TOFMatch fit range per Vz bin (list of [min, max] pairs, one per bin)
+  tof_fit_ranges:
+    - [10, 260]   # -145 < Vz < -87
+    - [10, 300]   # -87  < Vz < -29
+    - [10, 300]   # -29  < Vz <  29
+    - [10, 300]   #  29  < Vz <  87
+    - [10, 260]   #  87  < Vz < 145
+  tof_slice_width: 10      # TOFMatch slice width
+  poly_degree: 4
+  nsigma_upper: 3.5        # upper cut: mu + nsigma_upper * sigma
+  nsigma_lower: 3.0        # lower cut: mu - nsigma_lower * sigma
+  refmult_hist_range: [0, 500]
+  refmult_hist_bins: 500
+  # Sigma-clipping options
+  sigma_clip_threshold: 3.0    # clipping threshold per iteration
+  sigma_clip_max_iter: 10      # max clipping iterations per slice
+  sigma_clip_tol: 0.001        # convergence: fractional change in mu
+  min_events_slice: 100        # skip slices with fewer events than this
+
+# --- Step 3: Vz correction ---
+vz_correction:
+  vz_bin_width_cm: 10.0
+  erf_fit_range: [200, 300]       # RefMult range for shoulder fitting
+  flatness_ratio_range: [50, 300] # RefMult range for ratio-curve flatness check
+  # Flatness: fit ratio(x)=a+b*x per Vz bin; fail if |b|/sigma_b > 1
+
+# --- Step 4: Glauber MC + MCMC fit ---
+glauber:
+  # Woods-Saxon parameters for Au-197
+  A: 197
+  Z: 79
+  R_fm: 6.38       # nuclear radius [fm]
+  a_fm: 0.535      # skin depth [fm]
+  d_fm: 0.0        # deformation (0 = spherical)
+  sigma_nn_mb: 30.0   # inelastic NN cross section [mb]; set per energy
+
+  # Glauber MC run settings
+  n_events: 1000000
+  b_max_fm: 20.0
+  hard_core_fm: 0.4    # minimum inter-nucleon distance
+  seed: 42
+
+  # Nominal parameters for SOP pre-MCMC sanity check.
+  # Set per energy in energy_*.yaml.  Falls back to bes1_reference if null.
+  # In interactive mode the pipeline will prompt the user to confirm or change these.
+  nominal_params:
+    npp: null
+    k:   null
+    x:   null
+    eff: null
+
+  # NBD model fit range
+  nbd_fit_range: [50, 350]
+
+  # Fitting method: "mcmc" or "grid_search"
+  method: "mcmc"
+
+  # Grid search settings (used when method: "grid_search")
+  # Search ranges [min, max] and number of equally-spaced steps per parameter.
+  # Override per energy in energy_*.yaml.
+  grid_search:
+    n_grid:   10    # steps per parameter (total = n_grid^4 = 10,000)
+    n_report: 10    # number of best-fit figures to save
+    npp: [0.1, 5.0]
+    k:   [0.1, 10.0]
+    x:   [0.0, 1.0]
+    eff: [0.0, 0.1]
+
+  # MCMC settings
+  mcmc:
+    n_walkers: 64
+    n_steps: 4000
+    n_burnin: 500
+    n_processes: 4       # parallel processes for likelihood evaluation
+    # Uniform prior bounds [min, max] for [npp, k, x, eff]
+    prior_npp: [0.1, 5.0]
+    prior_k:   [0.1, 10.0]
+    prior_x:   [0.0, 1.0]
+    prior_eff: [0.0, 0.1]   # trigger inefficiency (fraction lost)
+    # Starting point
+    init_npp: 1.0
+    init_k:   2.0
+    init_x:   0.12
+    init_eff: 0.04
+    init_scatter: 0.05    # fractional scatter for walker initialization
+    # Early stopping via autocorrelation time
+    check_every: 100          # check convergence every N steps
+    convergence_ratio: 50     # converged when chain length > ratio * tau
+    stability_threshold: 0.01 # converged when |delta_tau|/tau < this
+
+# --- Step 5: Centrality definition ---
+centrality:
+  bin_edges_pct: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50,
+                  55, 60, 65, 70, 75, 80]  # 16 bins of 5%
+  # 0-data_pct% from experimental data; rest from MC
+  data_fraction_pct: 20
+  # Trigger efficiency correction
+  trigger_eff:
+    fit_range: [4, 112]
+    enabled: true
+
+# --- BES-I reference values (for LLM QA comparison) ---
+bes1_reference:
+  npp: null
+  k: null
+  x: null
+  eff: null
+
+# --- Agent / LLM ---
+agent:
+  enabled: true
+  require_approval: true
+  non_interactive: false   # if true: auto-approve unless LLM says REJECT
+  model: "claude-sonnet-4-6"
+  max_tokens: 1024
+  temperature: 0.2
+
+# --- Output ---
+output_dir: "output"
