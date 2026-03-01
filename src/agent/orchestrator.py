@@ -232,6 +232,7 @@ class Orchestrator:
                     images.append({
                         "mime_type": result["mime_type"],
                         "data": result["data"],
+                        "path": result.get("path", ""),
                     })
                     result_payload = {
                         "result": f"[Image displayed: {result.get('path', 'plot')}]"

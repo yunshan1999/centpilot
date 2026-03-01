@@ -60,6 +60,12 @@ class ApproveChangeRequest(BaseModel):
     approved: bool
 
 
+class SavePlotRequest(BaseModel):
+    src: str        # path to source file (absolute or relative to output_dir)
+    dest_dir: str   # destination directory
+    dest_name: str  # destination filename
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -142,7 +148,7 @@ async def chat(req: ChatRequest):
 
             # Send images if any
             for img in result.get("images", []):
-                yield f"data: {json.dumps({'type': 'image', 'mime_type': img['mime_type'], 'data': img['data']})}\n\n"
+                yield f"data: {json.dumps({'type': 'image', 'mime_type': img['mime_type'], 'data': img['data'], 'path': img.get('path', '')})}\n\n"
 
             # Check for pending code changes
             global _pending_code_change
@@ -193,6 +199,24 @@ def serve_plot(path: str):
     if not full_path.exists() or not str(full_path).endswith(".png"):
         raise HTTPException(404, f"Plot not found: {path}")
     return FileResponse(full_path, media_type="image/png")
+
+
+@app.post("/api/save-plot")
+def save_plot(req: SavePlotRequest):
+    src = Path(req.src)
+    if not src.is_absolute():
+        if _session is None:
+            raise HTTPException(400, "No session.")
+        src = _session.output_dir / src
+    if not src.exists():
+        raise HTTPException(404, f"Source not found: {src}")
+    if not str(src).endswith(".png"):
+        raise HTTPException(400, "Only PNG files can be saved.")
+    dest = Path(req.dest_dir) / req.dest_name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    import shutil
+    shutil.copy2(src, dest)
+    return {"saved": str(dest)}
 
 
 @app.post("/api/approve-change")

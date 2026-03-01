@@ -176,7 +176,56 @@
     max-width: 100%;
     border-radius: 8px;
     margin-top: 8px;
+    display: block;
   }
+
+  /* Plot save widget */
+  .save-widget {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  .save-cb-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--text2);
+    user-select: none;
+  }
+  .save-cb-label input { cursor: pointer; }
+  .save-fields {
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .save-fields.visible { display: flex; }
+  .save-field-label { color: var(--text2); }
+  .save-fields input {
+    font-size: 12px;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+  }
+  .save-fields input.save-dir  { width: 140px; }
+  .save-fields input.save-name { width: 200px; }
+  .save-btn {
+    padding: 3px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: white;
+    cursor: pointer;
+  }
+  .save-btn:disabled { opacity: 0.5; cursor: default; }
+  .save-status { font-size: 11px; }
+  .save-status.ok  { color: var(--green); }
+  .save-status.err { color: #dc2626; }
 
   .msg code {
     font-family: var(--mono);
@@ -467,14 +516,73 @@ function addMessage(role, content) {
   return div;
 }
 
-function addImage(base64Data, mimeType) {
+function addImage(base64Data, mimeType, srcPath) {
   const div = document.createElement('div');
-  div.className = 'msg assistant';
+  div.className = 'msg assistant plot-msg';
+
   const img = document.createElement('img');
   img.src = `data:${mimeType};base64,${base64Data}`;
   div.appendChild(img);
+
+  if (srcPath) {
+    const filename = srcPath.split('/').pop();
+    // Default save dir: sibling "saved/" next to the step dir
+    const defaultDir = srcPath.includes('/') ? 'output/saved' : 'output/saved';
+
+    const widget = document.createElement('div');
+    widget.className = 'save-widget';
+    widget.innerHTML = `
+      <label class="save-cb-label">
+        <input type="checkbox" class="save-cb">
+        <span>Save this plot</span>
+      </label>
+      <div class="save-fields">
+        <span class="save-field-label">Dir:</span>
+        <input class="save-dir" value="${defaultDir}" title="Save directory">
+        <span class="save-field-label">Name:</span>
+        <input class="save-name" value="${filename}" title="File name">
+        <button class="save-btn" onclick="savePlot(this, '${srcPath}')">Save</button>
+        <span class="save-status"></span>
+      </div>`;
+    widget.querySelector('.save-cb').addEventListener('change', function() {
+      widget.querySelector('.save-fields').classList.toggle('visible', this.checked);
+    });
+    div.appendChild(widget);
+  }
+
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function savePlot(btn, srcPath) {
+  const widget = btn.closest('.save-widget');
+  const destDir  = widget.querySelector('.save-dir').value.trim();
+  const destName = widget.querySelector('.save-name').value.trim();
+  const status   = widget.querySelector('.save-status');
+  btn.disabled = true;
+  status.textContent = 'Saving…';
+  status.className = 'save-status';
+  try {
+    const res = await fetch('/api/save-plot', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src: srcPath, dest_dir: destDir, dest_name: destName}),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      status.textContent = '✓ Saved to ' + data.saved;
+      status.className = 'save-status ok';
+      btn.disabled = true;
+    } else {
+      status.textContent = '✗ ' + (data.detail || 'Error');
+      status.className = 'save-status err';
+      btn.disabled = false;
+    }
+  } catch (e) {
+    status.textContent = '✗ ' + e.message;
+    status.className = 'save-status err';
+    btn.disabled = false;
+  }
 }
 
 function escapeHtml(str) {
@@ -519,7 +627,7 @@ async function sendMessage() {
           if (data.type === 'text') {
             addMessage('assistant', data.content);
           } else if (data.type === 'image') {
-            addImage(data.data, data.mime_type);
+            addImage(data.data, data.mime_type, data.path || '');
           } else if (data.type === 'error') {
             addMessage('error', data.content);
           }
