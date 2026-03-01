@@ -205,9 +205,8 @@ def serve_plot(path: str):
 def save_plot(req: SavePlotRequest):
     src = Path(req.src)
     if not src.is_absolute():
-        if _session is None:
-            raise HTTPException(400, "No session.")
-        src = _session.output_dir / src
+        # Path is relative to project root (already includes output/energy prefix)
+        src = Path(__file__).parent / src
     if not src.exists():
         raise HTTPException(404, f"Source not found: {src}")
     if not str(src).endswith(".png"):
