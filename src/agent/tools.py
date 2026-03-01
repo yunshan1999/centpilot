@@ -175,26 +175,39 @@ def tool_run_pileup(args: dict, session: Session) -> str:
                 raw = [list(raw)] * n_bins
             config["pileup"]["tof_fit_ranges"] = [list(r) for r in raw]
 
+    plot_dir = output_dir / "step1" / "plots"
+    plot_warnings = []
+    new_plots = []
+
     try:
         if method == "sigma_clip":
             from src.pipeline.step1_pileup_rejection import run_step1
+
+            # Clear old plots so stale files from prior runs don't linger
+            if plot_dir.exists():
+                import shutil
+                shutil.rmtree(plot_dir)
+            plot_dir.mkdir(parents=True, exist_ok=True)
+
             result = run_step1(config, output_dir / "step1")
+
             try:
                 from src.qa.plots import plot_step1_2d
-                plot_step1_2d(
+                generated = plot_step1_2d(
                     result["events_input"], result["keep_mask"],
                     config["pileup"]["vz_bin_edges"],
                     result["cut_params"],
-                    output_dir / "step1" / "plots",
+                    plot_dir,
                 )
-            except Exception:
-                pass
+                new_plots = [str(p.relative_to(output_dir)) for p in (generated or [])]
+            except Exception as pe:
+                plot_warnings.append(f"Plot generation warning: {pe}")
+
             del result
             gc.collect()
 
         elif method == "image_seg":
             backend = args.get("backend", "claude")
-            # Load raw events first (step1_image takes pre-loaded events)
             from src.io.data_loader import load_event_data
             from src.pipeline.step1_pileup_rejection import _load_bad_runs, _mask_bad_runs, _mask_vertex
             from src.pipeline.step1_pileup_image import run_step1_image
@@ -207,7 +220,6 @@ def tool_run_pileup(args: dict, session: Session) -> str:
                 config["columns"],
                 config.get("input_tree_name", "tr"),
             )
-            # Apply bad run + vertex preselection
             bad_runs = _load_bad_runs(config.get("bad_run_file"))
             mask = _mask_bad_runs(events_raw["run_id"], bad_runs)
             cuts = config.get("cuts", {})
@@ -227,7 +239,14 @@ def tool_run_pileup(args: dict, session: Session) -> str:
 
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step1")
-        return f"Pileup rejection ({method}) complete.\n{_format_metrics(metrics)}"
+        lines = [f"Pileup rejection ({method}) complete.", _format_metrics(metrics)]
+        if new_plots:
+            lines.append("\nNew QA plots (use view_plot to inspect):")
+            for p in new_plots:
+                lines.append(f"  {p}")
+        if plot_warnings:
+            lines.extend(plot_warnings)
+        return "\n".join(lines)
 
     except Exception as e:
         return f"Error running pileup ({method}): {e}\n{traceback.format_exc()}"
@@ -425,31 +444,43 @@ def tool_run_glauber_fit(args: dict, session: Session) -> str:
         result = run_step4(events, config, session.output_dir / "step4")
 
         # QA plots
+        plot_dir4 = session.output_dir / "step4" / "plots"
+        new_plots4 = []
+        plot_warn4 = []
         try:
             from src.qa.plots import (plot_step4_fit, plot_step4_corner,
                                       plot_step4_walker_traces)
-            plot_step4_fit(
+            p = plot_step4_fit(
                 result["data_counts"], result["model_counts"],
                 result["bin_centers"], result["best_params"],
                 result["metrics"]["chi2_ndf"],
-                session.output_dir / "step4" / "plots",
+                plot_dir4,
             )
+            if p:
+                new_plots4 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
             if "flat_chain" in result:
-                plot_step4_corner(result["flat_chain"],
-                                  session.output_dir / "step4" / "plots")
+                p = plot_step4_corner(result["flat_chain"], plot_dir4)
+                if p:
+                    new_plots4 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
             if "chain" in result:
                 n_burnin = config["glauber"]["mcmc"].get("n_burnin", 0)
-                plot_step4_walker_traces(result["chain"],
-                                         session.output_dir / "step4" / "plots",
-                                         n_burnin=n_burnin)
-        except Exception:
-            pass
+                p = plot_step4_walker_traces(result["chain"], plot_dir4, n_burnin=n_burnin)
+                if p:
+                    new_plots4 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
+        except Exception as pe:
+            plot_warn4.append(f"Plot generation warning: {pe}")
 
         del events, result
         gc.collect()
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step4")
-        return f"Glauber fit ({method}) complete.\n{_format_metrics(metrics)}"
+        lines = [f"Glauber fit ({method}) complete.", _format_metrics(metrics)]
+        if new_plots4:
+            lines.append("\nNew QA plots (use view_plot to inspect):")
+            for p in new_plots4:
+                lines.append(f"  {p}")
+        lines.extend(plot_warn4)
+        return "\n".join(lines)
 
     except Exception as e:
         return f"Error in Glauber fit: {e}\n{traceback.format_exc()}"
@@ -478,23 +509,34 @@ def tool_run_centrality(args: dict, session: Session) -> str:
         result = run_step5(events, glauber_table, best_params, config,
                            session.output_dir / "step5")
 
+        new_plots5 = []
+        plot_warn5 = []
         try:
             from src.pipeline.step5_centrality import generate_mc_refmult
             from src.qa.plots import plot_step5_centrality, plot_step5_trigger_eff
             rm_mc, _, _ = generate_mc_refmult(glauber_table, best_params)
             rm_data = events.get("refmult_corr", events["refmult"])
-            plot_step5_centrality(rm_data, rm_mc, result["centrality_table"],
-                                  session.output_dir / "step5" / "plots")
-            plot_step5_trigger_eff(result["trigger_eff"],
-                                   session.output_dir / "step5" / "plots")
-        except Exception:
-            pass
+            plot_dir5 = session.output_dir / "step5" / "plots"
+            p = plot_step5_centrality(rm_data, rm_mc, result["centrality_table"], plot_dir5)
+            if p:
+                new_plots5 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
+            p = plot_step5_trigger_eff(result["trigger_eff"], plot_dir5)
+            if p:
+                new_plots5 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
+        except Exception as pe:
+            plot_warn5.append(f"Plot generation warning: {pe}")
 
         del events, glauber_table, best_params, result
         gc.collect()
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step5")
-        return f"Centrality definition complete.\n{_format_metrics(metrics)}"
+        lines = [f"Centrality definition complete.", _format_metrics(metrics)]
+        if new_plots5:
+            lines.append("\nNew QA plots (use view_plot to inspect):")
+            for p in new_plots5:
+                lines.append(f"  {p}")
+        lines.extend(plot_warn5)
+        return "\n".join(lines)
 
     except Exception as e:
         return f"Error in centrality definition: {e}\n{traceback.format_exc()}"
