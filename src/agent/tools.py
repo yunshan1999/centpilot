@@ -223,7 +223,9 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             bad_runs = _load_bad_runs(config.get("bad_run_file"))
             mask = _mask_bad_runs(events_raw["run_id"], bad_runs)
             cuts = config.get("cuts", {})
-            mask &= _mask_vertex(events_raw, cuts.get("vr_max_cm", 2.0),
+            vr = events_raw.get("vr", np.zeros(len(events_raw["vz"]), dtype=np.float32))
+            mask &= _mask_vertex(vr, events_raw["vz"],
+                                 cuts.get("vr_max_cm", 2.0),
                                  cuts.get("vz_max_cm", 145.0))
             events_pre = {k: v[mask] for k, v in events_raw.items()}
             del events_raw; gc.collect()
