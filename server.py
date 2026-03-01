@@ -101,7 +101,7 @@ def create_session(req: SessionRequest):
             )
 
     _session = Session.create(req.energy, config, fresh=req.fresh)
-    _orchestrator = Orchestrator(_session)
+    _orchestrator = Orchestrator(_session, resume_history=not req.fresh)
     return {
         "energy": _session.energy,
         "energy_gev": _session.energy_gev,
