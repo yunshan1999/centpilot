@@ -152,8 +152,10 @@ def tool_run_pileup(args: dict, session: Session) -> str:
     config = session.config
     output_dir = session.output_dir
 
-    # Apply any per-call overrides to pileup config
-    if any(args.get(k) is not None for k in ("poly_degree", "nsigma_upper", "nsigma_lower")):
+    # Apply any per-call overrides to pileup config (shallow copy — no mutation)
+    override_keys = ("poly_degree", "nsigma_upper", "nsigma_lower",
+                     "tof_fit_ranges", "vz_bin_edges")
+    if any(args.get(k) is not None for k in override_keys):
         config = {**config, "pileup": dict(config.get("pileup", {}))}
         if args.get("poly_degree") is not None:
             config["pileup"]["poly_degree"] = int(args["poly_degree"])
@@ -161,6 +163,17 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             config["pileup"]["nsigma_upper"] = float(args["nsigma_upper"])
         if args.get("nsigma_lower") is not None:
             config["pileup"]["nsigma_lower"] = float(args["nsigma_lower"])
+        if args.get("vz_bin_edges") is not None:
+            config["pileup"]["vz_bin_edges"] = list(args["vz_bin_edges"])
+        if args.get("tof_fit_ranges") is not None:
+            raw = args["tof_fit_ranges"]
+            # Broadcast: if user passes a single [lo, hi] pair, expand to one per Vz bin
+            vz_edges = config["pileup"]["vz_bin_edges"]
+            n_bins = len(vz_edges) - 1
+            if raw and not isinstance(raw[0], (list, tuple)):
+                # flat [lo, hi] → [[lo, hi], [lo, hi], ...]
+                raw = [list(raw)] * n_bins
+            config["pileup"]["tof_fit_ranges"] = [list(r) for r in raw]
 
     try:
         if method == "sigma_clip":
@@ -765,9 +778,14 @@ TOOL_DECLARATIONS = [
     {
         "name": "run_pileup",
         "description": (
-            "Run pileup rejection with a chosen method. "
+            "Run pileup rejection (step 1) with a chosen method. "
+            "All pileup parameters are passed directly here — do NOT use update_config for pileup. "
             "Available methods: 'sigma_clip' (default) or 'image_seg'. "
-            "For image_seg, specify backend='claude' or backend='sam2'."
+            "For image_seg, specify backend='claude' or backend='sam2'. "
+            "IMPORTANT for tof_fit_ranges: it must be a list of [min,max] pairs, "
+            "one per Vz bin. If you want the same range for all bins, pass a single "
+            "[min,max] pair and it will be broadcast automatically. "
+            "Example: tof_fit_ranges=[0,300] → applied to all Vz bins."
         ),
         "parameters": {
             "type": "object",
@@ -782,12 +800,23 @@ TOOL_DECLARATIONS = [
                     "description": "For image_seg only: 'claude' or 'sam2'.",
                     "enum": ["claude", "sam2"],
                 },
-                "poly_degree": {
-                    "type": "integer",
+                "tof_fit_ranges": {
+                    "type": "array",
+                    "items": {"type": "number"},
                     "description": (
-                        "Degree of polynomial for mode/upper/lower bound fitting "
-                        "(default 4). Lower degree = smoother curve; higher = more "
-                        "flexible. Typical range 2–6."
+                        "TOFMatch fitting range(s). Pass a flat [min, max] pair to use "
+                        "the same range for ALL Vz bins (e.g. [0, 300]). "
+                        "The tool automatically broadcasts it to each Vz bin. "
+                        "Default from config: [[10,260],[10,300],[10,300],[10,300],[10,260]]."
+                    ),
+                },
+                "vz_bin_edges": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": (
+                        "Vz bin boundaries in cm. N+1 values for N bins. "
+                        "Default: [-145,-87,-29,29,87,145] (5 bins). "
+                        "Example: [-145,-86,-26,26,86,145]."
                     ),
                 },
                 "nsigma_upper": {
@@ -797,6 +826,13 @@ TOOL_DECLARATIONS = [
                 "nsigma_lower": {
                     "type": "number",
                     "description": "Lower cut: mu - nsigma_lower * sigma (default 3.0).",
+                },
+                "poly_degree": {
+                    "type": "integer",
+                    "description": (
+                        "Degree of polynomial for mode/upper/lower bound fitting "
+                        "(default 4). Typical range 2–6."
+                    ),
                 },
             },
             "required": ["method"],
