@@ -233,6 +233,16 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             sam2_color = args.get("sam2_contour_color", "lime")
             sam2_ckpt = (args.get("sam2_checkpoint")
                          or config.get("pileup", {}).get("sam2_checkpoint"))
+            if backend == "sam2" and not sam2_ckpt:
+                del events_pre; gc.collect()
+                return (
+                    "SAM2 checkpoint not configured. "
+                    "Download a checkpoint first, e.g.:\n"
+                    "  wget https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt\n"
+                    "Then pass it directly: run_pileup(method='image_seg', backend='sam2', "
+                    "sam2_checkpoint='/absolute/path/to/sam2.1_hiera_tiny.pt')\n"
+                    "Or set it once in the config: update_config('pileup.sam2_checkpoint', '/absolute/path/...')"
+                )
             result = run_step1_image(events_pre, config,
                                      output_dir / "step1" / "image",
                                      backend=backend,
