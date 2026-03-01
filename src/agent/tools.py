@@ -228,9 +228,11 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             events_pre = {k: v[mask] for k, v in events_raw.items()}
             del events_raw; gc.collect()
 
+            sam2_color = args.get("sam2_contour_color", "lime")
             result = run_step1_image(events_pre, config,
                                      output_dir / "step1" / "image",
-                                     backend=backend)
+                                     backend=backend,
+                                     sam2_contour_color=sam2_color)
             del events_pre, result
             gc.collect()
 
@@ -841,6 +843,14 @@ TOOL_DECLARATIONS = [
                     "type": "string",
                     "description": "For image_seg only: 'claude' or 'sam2'.",
                     "enum": ["claude", "sam2"],
+                },
+                "sam2_contour_color": {
+                    "type": "string",
+                    "description": (
+                        "For image_seg + sam2 backend only: color of the contour line "
+                        "drawn on the QA overlay plot. Any matplotlib color name or hex "
+                        "code (e.g. 'lime', 'red', 'cyan', '#FF4500'). Default: 'lime'."
+                    ),
                 },
                 "tof_fit_ranges": {
                     "type": "array",

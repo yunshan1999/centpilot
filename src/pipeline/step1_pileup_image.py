@@ -373,6 +373,7 @@ def save_qa_overlay(
     seg_mask:   Optional[np.ndarray] = None,
     tof_edges:  Optional[np.ndarray] = None,
     rm_edges:   Optional[np.ndarray] = None,
+    contour_color: str = "lime",
 ) -> None:
     """
     Render 2D log-scale scatter with cut boundaries overlaid.
@@ -407,7 +408,7 @@ def save_qa_overlay(
         mask_plot = seg_mask[::-1]   # flip so row 0 = low RefMult = origin
         ax.contour(
             t_centres, r_centres, mask_plot.astype(float),
-            levels=[0.5], colors=["lime"], linewidths=[2.0],
+            levels=[0.5], colors=[contour_color], linewidths=[2.0],
         )
         title_parts.append("SAM2 contour")
 
@@ -451,6 +452,7 @@ def run_step1_image(
     sam2_mask_threshold: float = 0.0,
     render_dir: Optional[Path] = None,
     claude_model: str = "claude-sonnet-4-6",
+    sam2_contour_color: str = "lime",
 ) -> dict:
     """
     Pileup rejection via image segmentation — parallel to sigma-clipping step 1.
@@ -609,6 +611,7 @@ def run_step1_image(
                 tof_bin, rm_bin, vz_lo, vz_hi, tof_range, rm_range,
                 render_dir / overlay_name,
                 seg_mask=seg_mask, tof_edges=h_tof_edges, rm_edges=h_rm_edges,
+                contour_color=sam2_contour_color,
             )
 
             cut_params[label] = {
