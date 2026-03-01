@@ -828,9 +828,11 @@ TOOL_DECLARATIONS = [
             "All pileup parameters are passed directly here — do NOT use update_config for pileup. "
             "Available methods: 'sigma_clip' (default) or 'image_seg'. "
             "For image_seg, specify backend='claude' or backend='sam2'. "
-            "IMPORTANT for tof_fit_ranges: it must be a list of [min,max] pairs, "
-            "one per Vz bin. If you want the same range for all bins, pass a single "
-            "[min,max] pair and it will be broadcast automatically. "
+            "For image_seg, the only relevant parameters are 'backend' and 'sam2_contour_color' — "
+            "do NOT pass sigma_clip parameters (nsigma_upper, nsigma_lower, poly_degree, "
+            "tof_fit_ranges, vz_bin_edges) when using image_seg; they are ignored. "
+            "IMPORTANT for sigma_clip tof_fit_ranges: pass a flat [min,max] pair to apply "
+            "the same range to all Vz bins (broadcast automatically). "
             "Example: tof_fit_ranges=[0,300] → applied to all Vz bins."
         ),
         "parameters": {
@@ -858,7 +860,7 @@ TOOL_DECLARATIONS = [
                     "type": "array",
                     "items": {"type": "number"},
                     "description": (
-                        "TOFMatch fitting range(s). Pass a flat [min, max] pair to use "
+                        "[sigma_clip only] TOFMatch fitting range(s). Pass a flat [min, max] pair to use "
                         "the same range for ALL Vz bins (e.g. [0, 300]). "
                         "The tool automatically broadcasts it to each Vz bin. "
                         "Default from config: [[10,260],[10,300],[10,300],[10,300],[10,260]]."
@@ -868,23 +870,23 @@ TOOL_DECLARATIONS = [
                     "type": "array",
                     "items": {"type": "number"},
                     "description": (
-                        "Vz bin boundaries in cm. N+1 values for N bins. "
+                        "[sigma_clip only] Vz bin boundaries in cm. N+1 values for N bins. "
                         "Default: [-145,-87,-29,29,87,145] (5 bins). "
                         "Example: [-145,-86,-26,26,86,145]."
                     ),
                 },
                 "nsigma_upper": {
                     "type": "number",
-                    "description": "Upper cut: mu + nsigma_upper * sigma (default 3.5).",
+                    "description": "[sigma_clip only] Upper cut: mu + nsigma_upper * sigma (default 3.5).",
                 },
                 "nsigma_lower": {
                     "type": "number",
-                    "description": "Lower cut: mu - nsigma_lower * sigma (default 3.0).",
+                    "description": "[sigma_clip only] Lower cut: mu - nsigma_lower * sigma (default 3.0).",
                 },
                 "poly_degree": {
                     "type": "integer",
                     "description": (
-                        "Degree of polynomial for mode/upper/lower bound fitting "
+                        "[sigma_clip only] Degree of polynomial for mode/upper/lower bound fitting "
                         "(default 4). Typical range 2–6."
                     ),
                 },
