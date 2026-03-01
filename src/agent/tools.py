@@ -605,6 +605,83 @@ def tool_compare_with_reference(args: dict, session: Session) -> str:
     return "\n".join(lines)
 
 
+def tool_list_data_files(args: dict, session: Session) -> str:
+    """Search data/ and configured input paths for available data files."""
+    import os
+    project_root = Path(__file__).parent.parent.parent  # agent/
+    search_dirs = []
+
+    # Always include the canonical data/ folder
+    data_dir = project_root / "data"
+    if data_dir.exists():
+        search_dirs.append(data_dir)
+
+    # Also include the directory of the configured input_file (if set)
+    input_file = session.config.get("input_file")
+    if input_file:
+        p = Path(input_file)
+        if not p.is_absolute():
+            p = project_root / p
+        if p.parent.exists() and p.parent not in search_dirs:
+            search_dirs.append(p.parent)
+
+    # Optional: user-specified additional path
+    extra = args.get("path")
+    if extra:
+        ep = Path(extra)
+        if not ep.is_absolute():
+            ep = project_root / ep
+        if ep.exists():
+            search_dirs.append(ep)
+
+    extensions = {".root", ".txt", ".csv", ".npz", ".h5", ".hdf5"}
+    found = []
+    for d in search_dirs:
+        for entry in sorted(d.rglob("*")):
+            if entry.is_file() and entry.suffix.lower() in extensions:
+                size = entry.stat().st_size
+                mtime = entry.stat().st_mtime
+                import datetime
+                ts = datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
+                # Human-readable size
+                if size >= 1_073_741_824:
+                    sz = f"{size/1_073_741_824:.1f} GB"
+                elif size >= 1_048_576:
+                    sz = f"{size/1_048_576:.1f} MB"
+                elif size >= 1024:
+                    sz = f"{size/1024:.1f} KB"
+                else:
+                    sz = f"{size} B"
+                try:
+                    rel = entry.relative_to(project_root)
+                except ValueError:
+                    rel = entry
+                found.append((str(rel), sz, ts))
+
+    if not found:
+        dirs_str = ", ".join(str(d) for d in search_dirs)
+        return (
+            f"No data files found in: {dirs_str}\n"
+            f"Supported extensions: {', '.join(sorted(extensions))}\n"
+            f"Place input files in data/ or set input_file in config."
+        )
+
+    lines = [f"Data files found ({len(found)} total):"]
+    lines.append(f"{'File':<55}  {'Size':>8}  {'Modified'}")
+    lines.append("-" * 80)
+    for rel, sz, ts in found:
+        lines.append(f"{str(rel):<55}  {sz:>8}  {ts}")
+
+    # Flag the configured input_file
+    if input_file:
+        lines.append(f"\nConfigured input_file: {input_file}")
+        exists = (project_root / input_file).exists() if not Path(input_file).is_absolute() \
+                 else Path(input_file).exists()
+        lines.append("  Status: " + ("FOUND" if exists else "NOT FOUND — update config.input_file"))
+
+    return "\n".join(lines)
+
+
 def tool_update_notes(args: dict, session: Session) -> str:
     content = args.get("content", "").strip()
     if not content:
@@ -906,6 +983,24 @@ TOOL_DECLARATIONS = [
         "parameters": {"type": "object", "properties": {}},
     },
     {
+        "name": "list_data_files",
+        "description": (
+            "Search for available input data files in the data/ directory and configured input paths. "
+            "Call this to discover what ROOT or text files are available before starting analysis. "
+            "Shows file path, size, and modification time. "
+            "Also reports whether the configured input_file exists."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Optional additional directory path to search (relative to project root or absolute).",
+                },
+            },
+        },
+    },
+    {
         "name": "update_notes",
         "description": (
             "Write persistent notes to disk. Injected into system prompt each session. "
@@ -947,6 +1042,7 @@ TOOL_DECLARATIONS = [
 
 _TOOL_MAP = {
     "list_available_methods": tool_list_available_methods,
+    "list_data_files": tool_list_data_files,
     "get_pipeline_status": tool_get_pipeline_status,
     "run_pileup": tool_run_pileup,
     "check_lumi_dependence": tool_check_lumi_dependence,

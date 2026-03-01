@@ -35,7 +35,7 @@ class Session:
     _log_path: Optional[Path] = field(default=None, repr=False)
 
     @classmethod
-    def create(cls, energy: str, config: dict) -> "Session":
+    def create(cls, energy: str, config: dict, fresh: bool = False) -> "Session":
         output_dir = Path(config["output_dir"]) / energy
         output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -45,7 +45,9 @@ class Session:
             output_dir=output_dir,
             _log_path=output_dir / "conversation_log.jsonl",
         )
-        session.completed_steps = detect_completed_steps(output_dir)
+        # fresh=True: treat all steps as pending regardless of what's on disk
+        session.completed_steps = [] if fresh else detect_completed_steps(output_dir)
+        session._fresh = fresh
         return session
 
     @property
@@ -60,6 +62,7 @@ class Session:
         return None
 
     def refresh_completed_steps(self):
+        # In fresh mode we still detect newly-written steps (only skip initial pre-existing ones)
         self.completed_steps = detect_completed_steps(self.output_dir)
 
     def get_step_metrics(self, step: str) -> dict:

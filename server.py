@@ -49,6 +49,7 @@ _pending_code_change: Optional[dict] = None
 
 class SessionRequest(BaseModel):
     energy: str = "7p7"
+    fresh: bool = False   # if True, ignore existing output — all steps treated as pending
 
 
 class ChatRequest(BaseModel):
@@ -66,14 +67,48 @@ class ApproveChangeRequest(BaseModel):
 @app.post("/api/session")
 def create_session(req: SessionRequest):
     global _session, _orchestrator
+    warnings = []
+
+    # Check energy-specific config exists
+    energy_cfg_path = Path(f"configs/energy_{req.energy}.yaml")
+    if not energy_cfg_path.exists():
+        warnings.append(
+            f"No config found for energy '{req.energy}' "
+            f"(expected configs/energy_{req.energy}.yaml). "
+            f"Using base defaults — analysis will likely fail without an energy-specific config."
+        )
+
     config = load_config(req.energy)
-    _session = Session.create(req.energy, config)
+
+    # Check that the configured input data file actually exists
+    input_file = config.get("input_file")
+    if not input_file:
+        warnings.append(
+            "No input_file configured. "
+            "Add 'input_file' to the energy config or place data in data/ and update the config."
+        )
+    else:
+        data_path = Path(input_file)
+        if not data_path.is_absolute():
+            data_path = Path(__file__).parent / data_path
+        # Also check under data/
+        data_alt = Path(__file__).parent / "data" / Path(input_file).name
+        if not data_path.exists() and not data_alt.exists():
+            warnings.append(
+                f"Input data file not found: '{input_file}'. "
+                f"Searched: {data_path} and {data_alt}. "
+                f"Place the file in data/ and update input_file in the energy config."
+            )
+
+    _session = Session.create(req.energy, config, fresh=req.fresh)
     _orchestrator = Orchestrator(_session)
     return {
         "energy": _session.energy,
         "energy_gev": _session.energy_gev,
         "completed_steps": _session.completed_steps,
         "next_step": _session.next_step,
+        "fresh": req.fresh,
+        "warnings": warnings,
     }
 
 

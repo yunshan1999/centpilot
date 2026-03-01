@@ -93,6 +93,16 @@
     flex-direction: column;
     gap: 8px;
   }
+  .fresh-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .fresh-label input { cursor: pointer; }
 
   .sidebar select, .sidebar button {
     padding: 8px 12px;
@@ -334,6 +344,9 @@
       <option value="62p4">62.4 GeV</option>
       <option value="200">200 GeV</option>
     </select>
+    <label class="fresh-label" title="Ignore any cached step output — start all steps from scratch">
+      <input type="checkbox" id="fresh-check"> Fresh start
+    </label>
     <button onclick="startSession()">Start Session</button>
   </div>
 </div>
@@ -380,26 +393,36 @@ let sessionActive = false;
 
 async function startSession() {
   const energy = document.getElementById('energy-select').value;
+  const fresh = document.getElementById('fresh-check').checked;
   try {
     const res = await fetch('/api/session', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({energy}),
+      body: JSON.stringify({energy, fresh}),
     });
     const data = await res.json();
     sessionActive = true;
     inputEl.disabled = false;
     sendBtn.disabled = false;
     document.getElementById('chat-header').textContent =
-      `Session: Au+Au @ ${data.energy_gev} GeV`;
+      `Session: Au+Au @ ${data.energy_gev} GeV` + (data.fresh ? ' (fresh)' : '');
     document.getElementById('energy-label').textContent = `${data.energy_gev} GeV`;
-    document.getElementById('energy-sub').textContent = `label: ${data.energy}`;
+    document.getElementById('energy-sub').textContent =
+      `label: ${data.energy}` + (data.fresh ? ' · fresh' : '');
     updateStepList(data.completed_steps, data.next_step);
+    const freshNote = data.fresh
+      ? '\n\n**Fresh start**: existing output in output/' + data.energy + '/ will be ignored — steps run from scratch.'
+      : '';
+    const warnNote = (data.warnings && data.warnings.length)
+      ? '\n\n⚠️ **Warnings:**\n' + data.warnings.map(w => '- ' + w).join('\n')
+      : '';
     addMessage('assistant',
       `Session started for ${data.energy_gev} GeV. ` +
       `${data.completed_steps.length}/5 steps complete. ` +
       (data.next_step ? `Next: ${data.next_step}.` : 'All steps complete.') +
-      `\n\nTry: "what is the pipeline status?" or "show me the step 4 plots"`);
+      freshNote + warnNote +
+      `\n\nTry: "what data files are available?" or "what is the pipeline status?"`
+    );
     inputEl.focus();
   } catch (e) {
     addMessage('error', `Failed to start session: ${e.message}`);
