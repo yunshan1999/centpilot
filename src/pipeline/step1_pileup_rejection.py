@@ -16,7 +16,7 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from ..physics.fit_functions import fit_poly4, eval_poly4
+from ..physics.fit_functions import fit_poly, eval_poly
 from ..io.data_loader import load_event_data
 from ..io.result_writer import save_step_result, ensure_dir
 
@@ -133,13 +133,14 @@ def fit_pileup_polynomials(
     max_iter: int = 10,
     tol: float = 0.001,
     min_events_slice: int = 100,
+    poly_degree: int = 4,
 ) -> dict:
     """
     For one Vz bin:
       1. Slice TOFMatch into windows of width slice_width
       2. In each slice: sigma-clip the RefMult distribution → mu, sigma
       3. Collect (tof_center, mu, sigma) across slices
-      4. Fit 4th-degree polynomials to:
+      4. Fit degree-poly_degree polynomials to:
            mode(tof)  = mu
            high(tof)  = mu + nsigma_upper * sigma
            low(tof)   = mu - nsigma_lower * sigma
@@ -147,7 +148,7 @@ def fit_pileup_polynomials(
     Returns
     -------
     dict with:
-        mode_coeffs, high_coeffs, low_coeffs  : poly4 coefficients
+        mode_coeffs, high_coeffs, low_coeffs  : polynomial coefficients
         tof_centers, mus, sigmas               : per-slice results
         n_slices_fit, n_slices_failed          : QA counters
         success                                : bool
@@ -178,8 +179,8 @@ def fit_pileup_polynomials(
         mus.append(mu)
         sigmas.append(sigma)
 
-    dummy = np.zeros(5)
-    if len(tof_centers) < 5:
+    dummy = np.zeros(poly_degree + 1)
+    if len(tof_centers) < poly_degree + 2:
         return {
             "success": False,
             "mode_coeffs": dummy, "high_coeffs": dummy, "low_coeffs": dummy,
@@ -192,9 +193,9 @@ def fit_pileup_polynomials(
     mus    = np.array(mus)
     sigmas = np.array(sigmas)
 
-    r_mode = fit_poly4(tof_centers, mus)
-    r_high = fit_poly4(tof_centers, mus + nsigma_upper * sigmas)
-    r_low  = fit_poly4(tof_centers, mus - nsigma_lower * sigmas)
+    r_mode = fit_poly(tof_centers, mus,                        degree=poly_degree)
+    r_high = fit_poly(tof_centers, mus + nsigma_upper * sigmas, degree=poly_degree)
+    r_low  = fit_poly(tof_centers, mus - nsigma_lower * sigmas, degree=poly_degree)
 
     return {
         "success": r_mode["success"],
@@ -220,8 +221,8 @@ def apply_pileup_cut(
     Returns boolean mask: True = keep.
     """
     x = tof_match.astype(float)
-    upper = eval_poly4(x, high_coeffs)
-    lower = eval_poly4(x, low_coeffs)
+    upper = eval_poly(x, high_coeffs)
+    lower = eval_poly(x, low_coeffs)
     return (refmult >= lower) & (refmult <= upper)
 
 
@@ -291,6 +292,7 @@ def run_step1(config: dict, output_dir: Path) -> dict:
     sc_iters   = pileup_cfg.get("sigma_clip_max_iter", 10)
     sc_tol     = pileup_cfg.get("sigma_clip_tol", 0.001)
     min_ev     = pileup_cfg.get("min_events_slice", 100)
+    poly_deg   = pileup_cfg.get("poly_degree", 4)
 
     n_vz_bins = len(vz_edges) - 1
     keep_mask = np.zeros(n_in, dtype=bool)
@@ -324,6 +326,7 @@ def run_step1(config: dict, output_dir: Path) -> dict:
             max_iter=sc_iters,
             tol=sc_tol,
             min_events_slice=min_ev,
+            poly_degree=poly_deg,
         )
 
         if not poly_result["success"]:

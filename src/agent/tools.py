@@ -27,10 +27,10 @@ METHOD_REGISTRY = {
             "name": "sigma_clip",
             "status": "available",
             "description": (
-                "Iterative sigma clipping per TOFMatch slice + 4th-degree polynomial "
+                "Iterative sigma clipping per TOFMatch slice + polynomial "
                 "fit for mode/width curves. Fully automated. Default method. "
                 "Configurable: nsigma_upper (default 3.5), nsigma_lower (3.0), "
-                "tof_fit_ranges, vz_bin_edges."
+                "tof_fit_ranges, vz_bin_edges, poly_degree (default 4, range 2–6)."
             ),
         },
         {
@@ -151,6 +151,16 @@ def tool_run_pileup(args: dict, session: Session) -> str:
     method = args.get("method", "sigma_clip")
     config = session.config
     output_dir = session.output_dir
+
+    # Apply any per-call overrides to pileup config
+    if any(args.get(k) is not None for k in ("poly_degree", "nsigma_upper", "nsigma_lower")):
+        config = {**config, "pileup": dict(config.get("pileup", {}))}
+        if args.get("poly_degree") is not None:
+            config["pileup"]["poly_degree"] = int(args["poly_degree"])
+        if args.get("nsigma_upper") is not None:
+            config["pileup"]["nsigma_upper"] = float(args["nsigma_upper"])
+        if args.get("nsigma_lower") is not None:
+            config["pileup"]["nsigma_lower"] = float(args["nsigma_lower"])
 
     try:
         if method == "sigma_clip":
@@ -771,6 +781,22 @@ TOOL_DECLARATIONS = [
                     "type": "string",
                     "description": "For image_seg only: 'claude' or 'sam2'.",
                     "enum": ["claude", "sam2"],
+                },
+                "poly_degree": {
+                    "type": "integer",
+                    "description": (
+                        "Degree of polynomial for mode/upper/lower bound fitting "
+                        "(default 4). Lower degree = smoother curve; higher = more "
+                        "flexible. Typical range 2–6."
+                    ),
+                },
+                "nsigma_upper": {
+                    "type": "number",
+                    "description": "Upper cut: mu + nsigma_upper * sigma (default 3.5).",
+                },
+                "nsigma_lower": {
+                    "type": "number",
+                    "description": "Lower cut: mu - nsigma_lower * sigma (default 3.0).",
                 },
             },
             "required": ["method"],

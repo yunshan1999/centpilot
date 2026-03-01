@@ -79,43 +79,44 @@ def fit_erf_edge(
 # Polynomial (Step 1: pileup band fitting)
 # ---------------------------------------------------------------------------
 
-def poly4(x: np.ndarray, a0, a1, a2, a3, a4) -> np.ndarray:
-    """4th-degree polynomial."""
-    return a0 + a1*x + a2*x**2 + a3*x**3 + a4*x**4
-
-
-def fit_poly4(
+def fit_poly(
     x: np.ndarray,
     y: np.ndarray,
+    degree: int = 4,
     yerr: Optional[np.ndarray] = None,
 ) -> dict:
     """
-    Fit y = poly4(x).
+    Fit y = polynomial of given degree using numpy polyfit.
 
     Returns
     -------
-    dict with keys: coeffs (shape [5]), cov, success, message
+    dict with keys: coeffs (ascending order, length degree+1), success, message
     """
-    if len(x) < 6:
-        return {"success": False, "message": "too few points",
-                "coeffs": np.zeros(5), "cov": np.zeros((5, 5))}
+    n = degree + 1
+    if len(x) < n + 1:
+        return {"success": False, "message": f"too few points ({len(x)} < {n+1})",
+                "coeffs": np.zeros(n)}
     try:
-        sigma = yerr if yerr is not None else None
-        popt, pcov = curve_fit(poly4, x, y, sigma=sigma,
-                               absolute_sigma=(sigma is not None),
-                               maxfev=10000)
-        return {"success": True, "message": "ok",
-                "coeffs": popt, "cov": pcov}
-    except (RuntimeError, ValueError) as e:
-        # Fallback to numpy polyfit (no covariance)
-        coeffs = np.polyfit(x, y, 4)[::-1]   # ascending order
-        return {"success": True, "message": f"fallback polyfit ({e})",
-                "coeffs": coeffs, "cov": np.zeros((5, 5))}
+        w = 1.0 / yerr if yerr is not None else None
+        coeffs = np.polyfit(x, y, degree, w=w)[::-1]   # ascending order
+        return {"success": True, "message": "ok", "coeffs": coeffs}
+    except (np.linalg.LinAlgError, ValueError) as e:
+        return {"success": False, "message": str(e), "coeffs": np.zeros(n)}
 
 
-def eval_poly4(x: np.ndarray, coeffs: np.ndarray) -> np.ndarray:
-    """Evaluate degree-4 polynomial with coeffs in ascending order."""
+# Backward-compatible alias (degree fixed at 4)
+def fit_poly4(x: np.ndarray, y: np.ndarray, yerr: Optional[np.ndarray] = None) -> dict:
+    return fit_poly(x, y, degree=4, yerr=yerr)
+
+
+def eval_poly(x: np.ndarray, coeffs: np.ndarray) -> np.ndarray:
+    """Evaluate polynomial with coeffs in ascending order (c0 + c1*x + ...)."""
     return sum(c * x**i for i, c in enumerate(coeffs))
+
+
+# Backward-compatible alias
+def eval_poly4(x: np.ndarray, coeffs: np.ndarray) -> np.ndarray:
+    return eval_poly(x, coeffs)
 
 
 # ---------------------------------------------------------------------------
