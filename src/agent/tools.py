@@ -231,9 +231,12 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             del events_raw; gc.collect()
 
             sam2_color = args.get("sam2_contour_color", "lime")
+            sam2_ckpt = (args.get("sam2_checkpoint")
+                         or config.get("pileup", {}).get("sam2_checkpoint"))
             result = run_step1_image(events_pre, config,
                                      output_dir / "step1" / "image",
                                      backend=backend,
+                                     sam2_checkpoint=sam2_ckpt,
                                      sam2_contour_color=sam2_color)
             del events_pre, result
             gc.collect()
@@ -847,6 +850,14 @@ TOOL_DECLARATIONS = [
                     "type": "string",
                     "description": "For image_seg only: 'claude' or 'sam2'.",
                     "enum": ["claude", "sam2"],
+                },
+                "sam2_checkpoint": {
+                    "type": "string",
+                    "description": (
+                        "For image_seg + sam2 backend only: absolute path to the SAM2 "
+                        "model checkpoint file (e.g. '/path/to/sam2_hiera_t.pt'). "
+                        "Falls back to pileup.sam2_checkpoint in config if not provided."
+                    ),
                 },
                 "sam2_contour_color": {
                     "type": "string",
