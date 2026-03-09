@@ -18,6 +18,18 @@ from pathlib import Path
 from typing import Optional, Tuple
 from multiprocessing import Pool
 
+
+class CancelledError(Exception):
+    """Raised when user cancels via the web UI."""
+    pass
+
+
+def _check_cancel(config: dict):
+    """Raise CancelledError if the user has requested cancellation."""
+    flag = config.get("agent", {}).get("cancel_flag")
+    if flag is not None and flag.is_set():
+        raise CancelledError("Cancelled by user")
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -272,7 +284,7 @@ def compute_chi2_ndf(
 # SOP: prior range confirmation and nominal parameter comparison
 # ---------------------------------------------------------------------------
 
-def _confirm_prior_ranges(mcmc_cfg: dict) -> dict:
+def _confirm_prior_ranges(mcmc_cfg: dict, config: dict = None) -> dict:
     """
     Display current prior ranges and optionally let the user modify them.
 
@@ -296,7 +308,8 @@ def _confirm_prior_ranges(mcmc_cfg: dict) -> dict:
     print(f"         x:   {ranges['prior_x']}")
     print(f"         eff: {ranges['prior_eff']}")
 
-    if _sys.stdin.isatty():
+    non_interactive = (config or {}).get("agent", {}).get("non_interactive", False)
+    if not non_interactive and _sys.stdin.isatty():
         try:
             answer = input(
                 "  Press Enter to use these, or type 8 values "
@@ -387,6 +400,8 @@ def run_nominal_comparison(
     npart_u: np.ndarray,
     ncoll_u: np.ndarray,
     counts_u: np.ndarray,
+    xlim=None,
+    ylim=None,
 ) -> dict:
     """
     SOP pre-MCMC sanity check: generate MC histogram with nominal parameters
@@ -440,6 +455,10 @@ def run_nominal_comparison(
     )
     ax1.legend(fontsize=10)
     ax1.grid(True, alpha=0.2)
+    if xlim:
+        ax1.set_xlim(xlim)
+    if ylim:
+        ax1.set_ylim(ylim)
 
     safe_data = np.where(data_counts > 0, data_counts, np.nan)
     ratio = model_scaled / safe_data
@@ -448,6 +467,8 @@ def run_nominal_comparison(
     ax2.axhline(1.2, color="gray",  ls=":",  lw=0.6)
     ax2.axhline(0.8, color="gray",  ls=":",  lw=0.6)
     ax2.set_ylim(0.0, 2.5)
+    if xlim:
+        ax2.set_xlim(xlim)
     ax2.set_xlabel("RefMult", fontsize=12)
     ax2.set_ylabel("MC / data", fontsize=11)
     ax2.grid(True, alpha=0.2)
@@ -481,6 +502,13 @@ def run_grid_search(
     counts_u: np.ndarray,
     gs_cfg: dict,
     output_dir: Path,
+    xlim=None,
+    ylim=None,
+    display_counts: np.ndarray = None,
+    display_centers: np.ndarray = None,
+    display_edges: np.ndarray = None,
+    fit_range: tuple = None,
+    config: dict = None,
 ) -> list:
     """
     Brute-force grid search over (npp, k, x, eff).
@@ -499,7 +527,7 @@ def run_grid_search(
     import itertools
 
     n_grid   = int(gs_cfg.get("n_grid",   10))
-    n_report = int(gs_cfg.get("n_report", 10))
+    n_report = int(gs_cfg.get("n_report", 5))
 
     npp_vals = np.linspace(*gs_cfg["npp"], n_grid)
     k_vals   = np.linspace(*gs_cfg["k"],   n_grid)
@@ -528,13 +556,70 @@ def run_grid_search(
             "_model": model,
         })
         if (i + 1) % 2000 == 0:
+            if config:
+                _check_cancel(config)
             print(f"    {i+1:,}/{n_total:,} done...")
 
     results.sort(key=lambda r: r["chi2_ndf"])
+
+    # --- Refined grid search (round 2) ---
+    n_refine = int(gs_cfg.get("n_refine", 1))
+    for refine_i in range(n_refine):
+        best = results[0]
+        param_info = [
+            ("npp", npp_vals, gs_cfg["npp"]),
+            ("k",   k_vals,   gs_cfg["k"]),
+            ("x",   x_vals,   gs_cfg["x"]),
+            ("eff", eff_vals,  gs_cfg["eff"]),
+        ]
+        refined_ranges = {}
+        for pname, vals, orig_bounds in param_info:
+            step = vals[1] - vals[0] if len(vals) > 1 else 0
+            lo = max(best[pname] - step, orig_bounds[0])
+            hi = min(best[pname] + step, orig_bounds[1])
+            refined_ranges[pname] = (lo, hi)
+
+        r_npp = np.linspace(*refined_ranges["npp"], n_grid)
+        r_k   = np.linspace(*refined_ranges["k"],   n_grid)
+        r_x   = np.linspace(*refined_ranges["x"],   n_grid)
+        r_eff = np.linspace(*refined_ranges["eff"],  n_grid)
+
+        n_refine_total = n_grid ** 4
+        print(f"\n  Refined grid {refine_i+1}: ±1 step around best, "
+              f"{n_grid}^4 = {n_refine_total:,} points")
+        for pname in ("npp", "k", "x", "eff"):
+            lo, hi = refined_ranges[pname]
+            print(f"    {pname}: [{lo:.4f}, {hi:.4f}]")
+
+        for i, (npp, k, x, eff) in enumerate(
+                itertools.product(r_npp, r_k, r_x, r_eff)):
+            model_raw = analytical_model_histogram(
+                npart_u, ncoll_u, counts_u, npp, k, x, eff, bin_edges
+            )
+            model_total = model_raw.sum()
+            if model_total <= 0:
+                continue
+            model = model_raw * (data_total / model_total)
+            r = compute_chi2_ndf(data_counts, model, n_params=4)
+            results.append({
+                "npp": float(npp), "k": float(k), "x": float(x), "eff": float(eff),
+                "chi2": r["chi2"], "ndf": r["ndf"], "chi2_ndf": r["chi2_ndf"],
+                "_model": model,
+            })
+            if (i + 1) % 2000 == 0:
+                if config:
+                    _check_cancel(config)
+                print(f"    {i+1:,}/{n_refine_total:,} done...")
+
+        results.sort(key=lambda r: r["chi2_ndf"])
+        # Update vals arrays for next refinement round
+        npp_vals, k_vals, x_vals, eff_vals = r_npp, r_k, r_x, r_eff
+
     top = results[:n_report]
 
     # Print summary table
-    print(f"\n  Top {n_report} results (lowest χ²/ndf):")
+    label = "coarse" if n_refine == 0 else f"after {n_refine} refinement(s)"
+    print(f"\n  Top {n_report} results ({label}, lowest χ²/ndf):")
     print(f"  {'Rank':>4}  {'npp':>6}  {'k':>6}  {'x':>6}  {'eff':>7}  "
           f"{'chi2/ndf':>10}  {'chi2':>10}  {'ndf':>5}")
     for rank, r in enumerate(top, 1):
@@ -546,34 +631,63 @@ def run_grid_search(
     plot_dir = output_dir / "plots"
     plot_dir.mkdir(parents=True, exist_ok=True)
 
+    # Use display-range arrays for plots if provided, else fall back to fit-range
+    plot_data    = display_counts  if display_counts  is not None else data_counts
+    plot_centers = display_centers if display_centers is not None else bin_centers
+    plot_edges   = display_edges   if display_edges   is not None else bin_edges
+
     for rank, r in enumerate(top, 1):
-        model = r["_model"]
+        # Build model over the display range, normalized with fit-range scale
+        fit_model_raw = analytical_model_histogram(
+            npart_u, ncoll_u, counts_u,
+            r["npp"], r["k"], r["x"], r["eff"],
+            bin_edges,
+        )
+        rank_fit_scale = data_total / max(fit_model_raw.sum(), 1)
+        plot_model_raw = analytical_model_histogram(
+            npart_u, ncoll_u, counts_u,
+            r["npp"], r["k"], r["x"], r["eff"],
+            plot_edges,
+        )
+        plot_model = plot_model_raw * rank_fit_scale
+
         fig, (ax1, ax2) = plt.subplots(
             2, 1, figsize=(9, 8), sharex=True,
             gridspec_kw={"height_ratios": [3, 1]},
         )
-        ax1.semilogy(bin_centers, data_counts, "k-",  lw=1.2, label="Data (Vz corr)")
-        ax1.semilogy(bin_centers, model,       "r--", lw=1.2,
+        ax1.semilogy(plot_centers, plot_data,  "k-",  lw=1.2, label="Data (Vz corr)")
+        ax1.semilogy(plot_centers, plot_model, "r--", lw=1.2,
                      label=f"Glauber MC\n"
                            f"npp={r['npp']:.3f}  k={r['k']:.3f}  "
                            f"x={r['x']:.3f}  eff={r['eff']:.4f}")
+        fit_str = f"  fit range: [{fit_range[0]}, {fit_range[1]}]" if fit_range else ""
         ax1.set_ylabel("Counts", fontsize=12)
         ax1.set_title(
             f"Grid search rank {rank}  —  "
             f"χ²/ndf = {r['chi2_ndf']:.2f}  "
-            f"(χ²={r['chi2']:.0f}, ndf={r['ndf']})",
+            f"(χ²={r['chi2']:.0f}, ndf={r['ndf']}){fit_str}",
             fontsize=12,
         )
         ax1.legend(fontsize=9)
         ax1.grid(True, alpha=0.2)
+        if fit_range:
+            for ax in (ax1, ax2):
+                ax.axvline(fit_range[0], color="blue", ls="--", lw=0.8, alpha=0.6)
+                ax.axvline(fit_range[1], color="blue", ls="--", lw=0.8, alpha=0.6)
+        if xlim:
+            ax1.set_xlim(xlim)
+        if ylim:
+            ax1.set_ylim(ylim)
 
-        safe_data = np.where(data_counts > 0, data_counts, np.nan)
-        ratio = model / safe_data
-        ax2.plot(bin_centers, ratio, "r-", lw=1)
+        safe_data = np.where(plot_data > 0, plot_data, np.nan)
+        ratio = plot_model / safe_data
+        ax2.plot(plot_centers, ratio, "r-", lw=1)
         ax2.axhline(1.0, color="black", ls="--", lw=0.9)
         ax2.axhline(1.2, color="gray",  ls=":",  lw=0.6)
         ax2.axhline(0.8, color="gray",  ls=":",  lw=0.6)
         ax2.set_ylim(0.0, 2.5)
+        if xlim:
+            ax2.set_xlim(xlim)
         ax2.set_xlabel("RefMult", fontsize=12)
         ax2.set_ylabel("MC / data", fontsize=11)
         ax2.grid(True, alpha=0.2)
@@ -611,6 +725,8 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
     mcmc_cfg    = glauber_cfg["mcmc"]
     fit_range   = tuple(glauber_cfg["nbd_fit_range"])
     method      = glauber_cfg.get("method", "mcmc")
+    plot_xlim   = glauber_cfg.get("plot_xlim", None)
+    plot_ylim   = glauber_cfg.get("plot_ylim", None)
 
     # ---- Shared setup --------------------------------------------------------
 
@@ -623,6 +739,12 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
     )
     print(f"Step 4 [{method}]: {len(data_counts)} bins, "
           f"{data_counts.sum():.0f} weighted events in fit range")
+
+    # Full-range histogram for display (0 to fit_range upper bound)
+    plot_range = tuple(glauber_cfg.get("plot_range", [0, fit_range[1]]))
+    display_counts, display_centers, display_edges = build_data_histogram(
+        refmult, plot_range, weights=w_cumul
+    )
 
     glauber_config = GlauberConfig(
         A=glauber_cfg["A"], Z=glauber_cfg["Z"],
@@ -641,9 +763,10 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
     nominal_params = _get_nominal_params(config)
     run_nominal_comparison(data_counts, bin_centers, bin_edges,
                            nominal_params, output_dir,
-                           npart_u, ncoll_u, counts_u)
+                           npart_u, ncoll_u, counts_u,
+                           xlim=plot_xlim, ylim=plot_ylim)
 
-    prior_ranges = _confirm_prior_ranges(mcmc_cfg)
+    prior_ranges = _confirm_prior_ranges(mcmc_cfg, config)
 
     # ---- Method dispatch ------------------------------------------------------
 
@@ -654,6 +777,12 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
             data_counts, bin_centers, bin_edges,
             npart_u, ncoll_u, counts_u,
             gs_cfg, output_dir,
+            xlim=plot_xlim, ylim=plot_ylim,
+            display_counts=display_counts,
+            display_centers=display_centers,
+            display_edges=display_edges,
+            fit_range=fit_range,
+            config=config,
         )
 
         best = top[0]
@@ -666,7 +795,8 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
             bin_edges,
         )
         data_total   = float(data_counts.sum())
-        model_scaled = model_raw * (data_total / max(model_raw.sum(), 1))
+        fit_scale    = data_total / max(model_raw.sum(), 1)
+        model_scaled = model_raw * fit_scale
 
         bes1 = config.get("bes1_reference", {}) or {}
         metrics = {
@@ -687,14 +817,28 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
         save_yaml(metrics,      output_dir, "step4_results")
         save_yaml(best_params,  output_dir, "best_fit_params")
 
+        # Build display-range model histogram
+        display_model_raw = analytical_model_histogram(
+            npart_u, ncoll_u, counts_u,
+            best_params["npp"], best_params["k"],
+            best_params["x"],   best_params["eff"],
+            display_edges,
+        )
+        display_model = display_model_raw * fit_scale
+
         return {
-            "best_params":   best_params,
-            "glauber_table": glauber_table,
-            "data_counts":   data_counts,
-            "model_counts":  model_scaled,
-            "bin_centers":   bin_centers,
-            "bin_edges":     bin_edges,
-            "metrics":       metrics,
+            "best_params":      best_params,
+            "glauber_table":    glauber_table,
+            "data_counts":      data_counts,
+            "model_counts":     model_scaled,
+            "bin_centers":      bin_centers,
+            "bin_edges":        bin_edges,
+            "display_counts":   display_counts,
+            "display_model":    display_model,
+            "display_centers":  display_centers,
+            "display_edges":    display_edges,
+            "fit_range":        fit_range,
+            "metrics":          metrics,
         }
 
     elif method == "mcmc":
@@ -738,11 +882,15 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
 
         converged_at = None
         old_tau      = np.full(4, np.inf)
+        cancel_flag  = config.get("agent", {}).get("cancel_flag")
 
         def _run_sampler(sampler):
             nonlocal converged_at, old_tau
             for _ in sampler.sample(p0, iterations=n_steps, progress=True, store=True):
                 step = sampler.iteration
+                if cancel_flag is not None and cancel_flag.is_set():
+                    print(f"\n  [MCMC] Cancelled by user at step {step}.")
+                    raise CancelledError("Cancelled by user")
                 if step % check_every != 0:
                     continue
                 try:
@@ -823,7 +971,8 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
             bin_edges,
         )
         data_total   = float(data_counts.sum())
-        model_scaled = model_at_map * (data_total / max(model_at_map.sum(), 1))
+        fit_scale    = data_total / max(model_at_map.sum(), 1)
+        model_scaled = model_at_map * fit_scale
         chi2_result  = compute_chi2_ndf(data_counts, model_scaled, n_params=4)
 
         print(f"  MAP: npp={best_params['npp']:.3f}, k={best_params['k']:.3f}, "
@@ -864,17 +1013,31 @@ def run_step4(events: dict, config: dict, output_dir: Path) -> dict:
         save_yaml(metrics,     output_dir, "step4_results")
         save_yaml(best_params, output_dir, "best_fit_params")
 
+        # Build display-range model histogram
+        display_model_raw = analytical_model_histogram(
+            npart_u, ncoll_u, counts_u,
+            best_params["npp"], best_params["k"],
+            best_params["x"],   best_params["eff"],
+            display_edges,
+        )
+        display_model = display_model_raw * fit_scale
+
         return {
-            "best_params":   best_params,
-            "posterior":     posterior,
-            "chain":         chain,
-            "flat_chain":    flat_chain,
-            "glauber_table": glauber_table,
-            "data_counts":   data_counts,
-            "model_counts":  model_scaled,
-            "bin_centers":   bin_centers,
-            "bin_edges":     bin_edges,
-            "metrics":       metrics,
+            "best_params":      best_params,
+            "posterior":        posterior,
+            "chain":            chain,
+            "flat_chain":       flat_chain,
+            "glauber_table":    glauber_table,
+            "data_counts":      data_counts,
+            "model_counts":     model_scaled,
+            "bin_centers":      bin_centers,
+            "bin_edges":        bin_edges,
+            "display_counts":   display_counts,
+            "display_model":    display_model,
+            "display_centers":  display_centers,
+            "display_edges":    display_edges,
+            "fit_range":        fit_range,
+            "metrics":          metrics,
         }
 
     else:

@@ -1,0 +1,56 @@
+[
+  {
+    "pdf": "RefMult_issue_0.pdf",
+    "pdf_stem": "RefMult_issue_0",
+    "page": 1,
+    "text": "RefMult issue\nfor HBT analysis in small systems\nEugenia Khyzhniak, Grigory Nigmatkulov\nEugenia.sh.el@gmail.com",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/RefMult_issue_0_p1.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "RefMult_issue_0.pdf",
+    "pdf_stem": "RefMult_issue_0",
+    "page": 2,
+    "text": "RefMult (|\u03b7| < 0.5, p (GeV/c) > 0.1 )\nAverage multiplicity in \np+Al is larger than in \np+Au ?\nAny ideas?..\n\u2022\nd+Au st_physics 530003 (VPD-5)\n\u2022\n3He+Au st_physics 460001 (ZDCE 299)\n\u2022\np+Al ssdmb 510009 (VPDMB-5) \n\u2022\np+Au st_physics 500904 (VPDMB-30)\nDatasets:\n2\nRefMult\n\n[Figure descriptions]\n**Slide Title:**\nRefMult (|\u03b7| < 0.5, p (GeV/c) > 0.1)\n\n**Plot Description:**\nThe plot displays normalized multiplicity distributions (histograms) for different collision systems.\n-   **Plot Type:** Log-scale histogram/distribution plot.\n-   **X-axis:** RefMult (Reference Multiplicity), ranging from 0 to 120.\n-   **Y-axis:** 1/N_events (Fraction of events), on a logarithmic scale from 10\u207b\u2078 to 10\u207b\u00b9.\n-   **Legend (Collision Systems with Mean (\u03bc) and RMS values):**\n    *   p+p (\u03bc=5.15, RMS=3.47)\n    *   p+Al (\u03bc=11.64, RMS=5.67)\n    *   p+Au (\u03bc=8.61, RMS=5.09)\n    *   d+Au (\u03bc=13.76, RMS=7.75)\n    *   \u00b3He+Au (\u03bc=15.27, RMS=10.48)\n-   **Trends/Observations:**\n    The distributions show the probability of observing a certain reference multiplicity for each collision system. All distributions are peaked at lower multiplicities and fall off towards higher multiplicities. Heavier collision systems (e.g., \u00b3He+Au) show a shift towards higher average multiplicities and broader distributions compared to lighter systems (e.g., p+p). An interesting observation highlighted is the comparison between p+Al and p+Au: p+Al has a higher mean multiplicity (\u03bc=11.64) than p+Au (\u03bc=8.61).\n\n**Right-Side Annotation:**\nAverage multiplicity in p+Al is larger than in p+Au ?\nAny ideas?..\n\n**Datasets:**\n*   p+Al ssdmb 510009 (VPDMB-5)\n*   p+Au st_physics 500904 (VPDMB-30)\n*   d+Au st_physics 530003 (VPD-5)\n*   \u00b3He+Au st_physics 460001 (ZDCE 299)\n\n**Page Number:**\n2",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/RefMult_issue_0_p2.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 38,
+    "n_tables": 1
+  },
+  {
+    "pdf": "RefMult_issue_0.pdf",
+    "pdf_stem": "RefMult_issue_0",
+    "page": 3,
+    "text": "RefMult\nRefMult for ssdmb datasets\nDatasets:\n\u2022\np+Al ssdmb 510009 (VPDMB-5) \n\u2022\np+Au ssdmb 500001 (VPDMB-5-ssd )\nDone:\n1.\nSame streams for p+Au and p+Al\n2.\nAdded cuts to event: \n|Vz| < 40 cm , \n|VpdVz-Vz| < 5 cm,\n| \ud835\udc49\ud835\udc652 + \ud835\udc49\ud835\udc662| < 2 cm\nVPDMB-5-ssd must have more events with \nhigh multiplicity\nStill average multiplicity \nfor p+Al higher than those \nfor p+Au. Why?..\n3\n\n[Figure descriptions]\nRefMult for ssdmb datasets\n\n**Datasets:**\n*   p+Al ssdmb 510009 (VPDMB-5)\n*   p+Au ssdmb 500001 (VPDMB-5-ssd)\n\n**Done:**\n1.  Same streams for p+Au and p+Al\n2.  Added cuts to event:\n    |Vz| < 40 cm ,\n    |VpdVz-Vz| < 5 cm,\n    |sqrt(Vx^2 + Vy^2)| < 2 cm\n\n**Plot Description:**\n*   **Type:** A frequency distribution plot (likely a histogram) showing 1/N_events versus RefMult on a semi-logarithmic scale.\n*   **X-axis Label:** RefMult\n*   **Y-axis Label:** 1/N_events\n*   **Legend:**\n    *   p+Al (\u03bc=11.27, RMS=5.56) - represented by magenta plus markers.\n    *   p+Au (\u03bc=8.52, RMS=5.08) - represented by red cross markers.\n*   **Trends:** Both distributions show an exponentially decreasing trend as RefMult increases. The p+Al distribution consistently shows higher values for 1/N_events at higher RefMult compared to the p+Au distribution, indicating a greater number of high-multiplicity events for p+Al. The average multiplicity (\u03bc) for p+Al (11.27) is higher than for p+Au (8.52).\n\n**Annotations:**\n*   VPDMB-5-ssd must have more events with high multiplicity\n*   Still average multiplicity for p+Al higher than those for p+Au. Why?..\n\n**Page Number:** 3",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/RefMult_issue_0_p3.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 25,
+    "n_tables": 3
+  },
+  {
+    "pdf": "RefMult_issue_0.pdf",
+    "pdf_stem": "RefMult_issue_0",
+    "page": 0,
+    "text": "RefMult issue\nfor HBT analysis in small systems\nEugenia Khyzhniak, Grigory Nigmatkulov\nEugenia.sh.el@gmail.com\n---\nRefMult (|\u03b7| < 0.5, p (GeV/c) > 0.1 )\nAverage multiplicity in \np+Al is larger than in \np+Au ?\nAny ideas?..\n\u2022\nd+Au st_physics 530003 (VPD-5)\n\u2022\n3He+Au st_physics 460001 (ZDCE 299)\n\u2022\np+Al ssdmb 510009 (VPDMB-5) \n\u2022\np+Au st_physics 500904 (VPDMB-30)\nDatasets:\n2\nRefMult\n\n[Figure descriptions]\n**Slide Title:**\nRefMult (|\u03b7| < 0.5, p (GeV/c) > 0.1)\n\n**Plot Description:**\nThe plot displays normalized multiplicity distributions (histograms) for different collision systems.\n-   **Plot Type:** Log-scale hist\n---\nRefMult\nRefMult for ssdmb datasets\nDatasets:\n\u2022\np+Al ssdmb 510009 (VPDMB-5) \n\u2022\np+Au ssdmb 500001 (VPDMB-5-ssd )\nDone:\n1.\nSame streams for p+Au and p+Al\n2.\nAdded cuts to event: \n|Vz| < 40 cm , \n|VpdVz-Vz| < 5 cm,\n| \ud835\udc49\ud835\udc652 + \ud835\udc49\ud835\udc662| < 2 cm\nVPDMB-5-ssd must have more events with \nhigh multiplicity\nStill average multiplicity \nfor p+Al higher than those \nfor p+Au. Why?..\n3\n\n[Figure descriptions]\nRefMult for ssdmb datasets\n\n**Datasets:**\n*   p+Al ssdmb 510009 (VPDMB-5)\n*   p+Au ssdmb 500001 (VPDMB-5-ssd)\n\n**",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "document",
+    "image_path": null,
+    "extraction": "concat"
+  }
+]

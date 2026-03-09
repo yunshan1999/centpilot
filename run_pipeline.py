@@ -77,7 +77,14 @@ def should_run(step: str, resume_from: str) -> bool:
 def load_cached(step: str, output_dir: Path) -> dict:
     """Load previously computed step result from disk (arrays only)."""
     from src.io.result_writer import load_step_arrays
-    result = load_step_arrays(output_dir / step, step)
+    # step1 uses method-named files; try new names first, then legacy
+    if step == "step1":
+        for stem in ("step1_sigma_clip", "step1_image_seg", "step1"):
+            result = load_step_arrays(output_dir / step, stem)
+            if result:
+                break
+    else:
+        result = load_step_arrays(output_dir / step, step)
     if not result:
         sys.exit(f"Error: cannot resume from {step} — no cached result at "
                  f"{output_dir / step}. Run from an earlier step.")
@@ -116,17 +123,19 @@ def main():
     output_dir = Path(config["output_dir"]) / args.energy
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # --- Agent setup ---
-    from src.agent.llm_client import build_client
-    from src.agent.checkpoint import PipelineCheckpoint, Decision
+    # --- Agent setup (stub — real QA is done via web UI agent) ---
+    from enum import Enum
 
-    client = build_client(config["agent"])
-    checkpoint = PipelineCheckpoint(
-        client=client,
-        agent_config=config["agent"],
-        energy_gev=energy_gev,
-        log_path=output_dir / "checkpoint_log.jsonl",
-    )
+    class Decision(str, Enum):
+        APPROVE = "approve"
+        REJECT = "reject"
+
+    class _StubCheckpoint:
+        def run(self, step_name, metrics):
+            print(f"[Checkpoint {step_name}] Auto-approved (no agent configured)")
+            return Decision.APPROVE
+
+    checkpoint = _StubCheckpoint()
 
     # =========================================================================
     # STEP 1: Data loading + bad run + vertex cuts + pileup rejection

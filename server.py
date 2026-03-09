@@ -11,6 +11,7 @@ Opens http://localhost:8000
 import asyncio
 import json
 import os
+import signal
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -64,6 +65,11 @@ class SavePlotRequest(BaseModel):
     src: str        # path to source file (absolute or relative to output_dir)
     dest_dir: str   # destination directory
     dest_name: str  # destination filename
+
+
+class SaveKbRequest(BaseModel):
+    text: str
+    tags: list[str] = []
 
 
 # ---------------------------------------------------------------------------
@@ -131,10 +137,20 @@ def get_status():
     }
 
 
+@app.post("/api/cancel")
+def cancel():
+    if _session is None:
+        raise HTTPException(400, "No session.")
+    _session.cancel_flag.set()
+    print("[server] Cancel requested by user.")
+    return {"status": "cancel_requested"}
+
+
 @app.post("/api/chat")
 async def chat(req: ChatRequest):
     if _orchestrator is None:
         raise HTTPException(400, "No session. POST /api/session first.")
+    _session.cancel_flag.clear()
 
     async def generate():
         loop = asyncio.get_event_loop()
@@ -150,11 +166,13 @@ async def chat(req: ChatRequest):
             for img in result.get("images", []):
                 yield f"data: {json.dumps({'type': 'image', 'mime_type': img['mime_type'], 'data': img['data'], 'path': img.get('path', '')})}\n\n"
 
-            # Check for pending code changes
-            global _pending_code_change
-            if "request_code_change" in result.get("text", ""):
-                # Code change proposals are embedded in the response text
-                pass
+            # Send KB references if any
+            for ref in result.get("kb_references", []):
+                yield f"data: {json.dumps({'type': 'kb_reference', **ref})}\n\n"
+
+            # Send timing data if available
+            if result.get("timing"):
+                yield f"data: {json.dumps({'type': 'timing', 'entries': result['timing']})}\n\n"
 
             yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
@@ -245,6 +263,39 @@ def approve_change(req: ApproveChangeRequest):
 
 
 # ---------------------------------------------------------------------------
+# Knowledge Base endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/kb/image/{path:path}")
+def serve_kb_image(path: str):
+    """Serve a KB page image PNG."""
+    full_path = Path("kb/images") / path
+    if not full_path.exists() or not str(full_path).endswith(".png"):
+        raise HTTPException(404, f"KB image not found: {path}")
+    return FileResponse(full_path, media_type="image/png")
+
+
+@app.post("/api/kb/save")
+def save_kb_entry(req: SaveKbRequest):
+    """Save a user note to the knowledge base."""
+    if _session is None:
+        raise HTTPException(400, "No session.")
+    if not req.text.strip():
+        raise HTTPException(400, "Text is empty.")
+
+    try:
+        from kb.embed import add_user_chunk
+        chunk_id = add_user_chunk(
+            req.text, tags=req.tags, energy=_session.energy,
+        )
+        return {"saved": chunk_id}
+    except ImportError:
+        raise HTTPException(501, "KB not available (run kb.embed first).")
+    except Exception as e:
+        raise HTTPException(500, f"Error saving to KB: {e}")
+
+
+# ---------------------------------------------------------------------------
 # Frontend
 # ---------------------------------------------------------------------------
 
@@ -262,4 +313,19 @@ def index():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+    def _shutdown(sig, frame):
+        print("\n[server] Shutting down...")
+        if _session is not None:
+            _session.cancel_flag.set()
+        # Kill child processes (multiprocessing Pool workers)
+        import multiprocessing
+        for child in multiprocessing.active_children():
+            child.terminate()
+        # Force exit after 2s if anything is still alive
+        import threading
+        threading.Timer(2.0, lambda: os._exit(0)).start()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+    uvicorn.run(app, host="0.0.0.0", port=8000, log_level="warning")

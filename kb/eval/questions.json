@@ -1,0 +1,107 @@
+[
+  {
+    "question": "What pileup rejection method was used for 7.7 GeV Au+Au?",
+    "energy": "7p7",
+    "ground_truth": "Pileup rejection uses the 2D correlation of RefMult vs nBTOFMatch. For each Vz bin, nBTOFMatch is sliced into narrow windows, RefMult is projected and fit with two NBDs (signal + pileup). The mode and sigma are extracted as a function of TOFMatch, then fit with 4th-degree polynomials. Upper cut: mu + 4*(sigma + S), lower cut: mu - 3*sigma.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718", "Zuowen_PileUpLuminosity_auau2p7p7_20230328"],
+    "type": "mono"
+  },
+  {
+    "question": "What are the Glauber fit parameters npp and k for 7.7 GeV?",
+    "energy": "7p7",
+    "ground_truth": "For 7.7 GeV Au+Au, the best-fit Glauber parameters are npp=0.822, k=3.556, x=0.178, eff=0.039.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718"],
+    "type": "mono"
+  },
+  {
+    "question": "How is Vz correction done for centrality analysis?",
+    "energy": null,
+    "ground_truth": "Vz correction removes the Vz dependence of RefMult. An erf function f(x) = (A/10)*(Erf(-B*(x-h))+1) is fit to the RefMult distribution in each 10-cm Vz bin to extract the edge position h. Scale factors are computed as h(Vz=0)/h(Vz=X), and RefMult is corrected by multiplying by the scale factor. The h(Vz)/h(Vz=0) ratio should be flat (~1) after correction.",
+    "expected_sources": ["Zuowen_PileUp_VzCorr", "ZuowenLiu_Centrality_7p7GeV_20230718", "Sweger_20211005"],
+    "type": "poly"
+  },
+  {
+    "question": "What trigger IDs were used for 7.7 GeV Au+Au data?",
+    "energy": "7p7",
+    "ground_truth": "The minimum bias trigger IDs for 7.7 GeV Au+Au (Run 21, P22ib) are 810010, 810020, 810030, and 810040.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718"],
+    "type": "mono"
+  },
+  {
+    "question": "How is centrality defined in isobar collisions?",
+    "energy": null,
+    "ground_truth": "Centrality in isobar collisions (Ru+Ru and Zr+Zr) is determined using RefMult3, which counts charged particles in a specific pseudorapidity range. The Glauber model is fit to the RefMult3 distribution to extract Npart and Ncoll, and centrality percentile bins are defined.",
+    "expected_sources": ["CentralityForIsobars_20211217", "HoSanKo_Isobar_RefMult3_Centrality"],
+    "type": "mono"
+  },
+  {
+    "question": "What is the Woods-Saxon nuclear density used in the Glauber model for Au?",
+    "energy": null,
+    "ground_truth": "The Woods-Saxon nuclear density for Au-197 uses radius R~6.38 fm, diffuseness d~0.535 fm, with optional deformation parameters. The inelastic nucleon-nucleon cross section sigma_NN varies with beam energy.",
+    "expected_sources": ["Glauber_Study_html", "CentralityForIsobars_20211217"],
+    "type": "poly"
+  },
+  {
+    "question": "What vertex cuts are applied in 7.7 GeV centrality analysis?",
+    "energy": "7p7",
+    "ground_truth": "For 7.7 GeV Au+Au: |Vz| < 145 cm for the primary vertex z-position, and Vr = sqrt(Vx^2 + Vy^2) < 2 cm for the transverse vertex position.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718"],
+    "type": "mono"
+  },
+  {
+    "question": "How does luminosity correction work and when is it needed?",
+    "energy": null,
+    "ground_truth": "Luminosity correction removes the dependence of mean RefMult on BBC or ZDC coincidence rate. A linear fit of <RefMult> vs rate is performed. If the variation exceeds ~5-15 counts, correction is applied by normalizing RefMult to the zero-rate intercept. For low-energy runs like 7.7 GeV, the BBC rate is often sparse and correction may not be needed.",
+    "expected_sources": ["Zuowen_PileUpLuminosity_auau2p7p7_20230328", "DM_110419_RefMultCorr_54GeV_0"],
+    "type": "poly"
+  },
+  {
+    "question": "What Npart and Ncoll values are expected for 0-5% central Au+Au at 7.7 GeV?",
+    "energy": "7p7",
+    "ground_truth": "For 0-5% most central Au+Au collisions at 7.7 GeV, typical values are Npart ~ 336-340 and Ncoll ~ 770-780.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718"],
+    "type": "mono"
+  },
+  {
+    "question": "What is the trigger efficiency correction used for peripheral centrality bins?",
+    "energy": null,
+    "ground_truth": "For peripheral centrality bins (20-80%), the MC/data ratio is fit with a polynomial function w(x) = p0 + p1/(p2*x+p3) + p4*(p2*x+p3) + p6/(p2*x+p3)^2 + p5*(p2*x+p3)^2 in the range 4 < RefMult < 112. This weight corrects for trigger inefficiency in peripheral events.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718", "Isobars_TriggerEfficiency"],
+    "type": "poly"
+  },
+  {
+    "question": "What pileup rejection approach was used for 3.0 GeV FXT Au+Au?",
+    "energy": "3p0",
+    "ground_truth": "For 3.0 GeV fixed-target Au+Au, pileup rejection uses the RefMult vs nBTOFMatch correlation similar to collider mode, with cuts adapted for the FXT geometry and lower multiplicity.",
+    "expected_sources": ["3p0GeV_Standard_0", "CentralitySmallSystem_ShengliHuang3_0"],
+    "type": "mono"
+  },
+  {
+    "question": "How are systematic uncertainties estimated in centrality determination?",
+    "energy": null,
+    "ground_truth": "Systematic uncertainties are estimated by varying Glauber model inputs: sigma_NN +/- 1mb, nuclear radius R +/- 2%, diffuseness d +/- 10%, npp +/- 5%, x +/- 0.02, and total cross section +/- 5%. The resulting variation in Npart, Ncoll, and centrality bin boundaries gives the systematic error band.",
+    "expected_sources": ["ZuowenLiu_Centrality_7p7GeV_20230718", "ShuaiZhou_CentralityStudyAt14p6_20220809"],
+    "type": "poly"
+  },
+  {
+    "question": "What centrality analysis was done for 14.6 GeV Au+Au?",
+    "energy": "14p6",
+    "ground_truth": "For 14.6 GeV Au+Au, centrality determination follows the standard procedure: pileup rejection via RefMult vs TOFMatch, Vz correction, Glauber model fitting, and centrality bin definition. Shuai Zhou and LiKe performed the analysis with updated bad run lists.",
+    "expected_sources": ["Shuai_Centrality_Study_at_14p6_20220802", "ShuaiZhou_CentralityStudyAt14p6_20220809", "Zhou_Centrality_Study_14p6_newbadrun_20220712"],
+    "type": "mono"
+  },
+  {
+    "question": "How does the centrality analysis for 54 GeV differ from lower energies?",
+    "energy": "54p4",
+    "ground_truth": "The 54 GeV centrality analysis uses RefMult2 as the primary observable and follows the standard procedure with energy-appropriate parameters. The higher multiplicity at 54 GeV gives better separation between centrality classes.",
+    "expected_sources": ["54GeV_centrality_refmult2_new", "DM_110419_RefMultCorr_54GeV_0"],
+    "type": "mono"
+  },
+  {
+    "question": "Compare pileup rejection methods across different STAR energies.",
+    "energy": null,
+    "ground_truth": "Pileup rejection across STAR BES energies uses the RefMult vs nBTOFMatch 2D correlation. The method is similar: slice TOFMatch, fit projected RefMult with NBDs, extract mode/sigma polynomials, apply sigma cuts. Key differences are in the TOFMatch fitting ranges, number of Vz bins, and sigma multipliers which are tuned per energy. Lower energies have smaller multiplicities making pileup harder to separate.",
+    "expected_sources": ["Zuowen_PileUp_VzCorr", "Zuowen_PileUpLuminosity_auau2p7p7_20230328", "Emmy_9p2_centrality_final"],
+    "type": "poly"
+  }
+]

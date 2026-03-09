@@ -19,6 +19,9 @@ from typing import List, Optional, Tuple
 from ..physics.nbd_utils import sample_nbd_refmult
 from ..physics.fit_functions import fit_trigger_eff, eval_trigger_eff
 from ..io.result_writer import save_step_result, save_yaml, ensure_dir
+from ..pipeline.step4_glauber_fit import (
+    precompute_unique_pairs, analytical_model_histogram,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -76,11 +79,40 @@ def generate_mc_refmult(
 
 
 # ---------------------------------------------------------------------------
+# Analytical MC histogram helpers
+# ---------------------------------------------------------------------------
+
+def build_analytical_mc_histogram(
+    glauber_table: dict,
+    best_params: dict,
+    rm_max: int = 500,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Build smooth MC RefMult histogram using analytical NBD PMF.
+
+    Returns (mc_counts, bin_centers) where mc_counts[i] = expected count
+    at RefMult = bin_centers[i].  Histogram has unit-width bins [0, rm_max+1).
+    mc_counts is unnormalized (proportional to number of Glauber events).
+    """
+    npart_u, ncoll_u, counts_u = precompute_unique_pairs(glauber_table)
+    bin_edges = np.arange(0, rm_max + 2, dtype=np.float64)
+    mc_counts = analytical_model_histogram(
+        npart_u, ncoll_u, counts_u,
+        best_params["npp"], best_params["k"],
+        best_params["x"],   best_params["eff"],
+        bin_edges,
+    )
+    bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
+    return mc_counts, bin_centers
+
+
+# ---------------------------------------------------------------------------
 # Centrality table
 # ---------------------------------------------------------------------------
 
 def build_centrality_table(
     refmult_data: np.ndarray,
+    mc_counts: np.ndarray,
     refmult_mc: np.ndarray,
     npart_mc: np.ndarray,
     ncoll_mc: np.ndarray,
@@ -90,51 +122,78 @@ def build_centrality_table(
     """
     Build centrality bin table.
 
-    For bins within [0, data_fraction_pct]%: use experimental data.
-    For bins beyond data_fraction_pct: use MC.
+    All percentiles use total data count as denominator.
+    Integration starts from the highest RefMult bin (most central) downward.
 
-    Returns list of dicts, one per centrality bin.
+    - 0 to data_fraction_pct: RefMult cuts from data integration.
+    - Beyond data_fraction_pct: MC shape determines how to subdivide.
+      MC is scaled so its cumulative count matches data at the crossover
+      RefMult.  Each 5% bin target = 0.05 * n_data events.
+
+    Npart/Ncoll always from stochastic MC events in the RefMult range.
     """
     table = []
     n_data = len(refmult_data)
-    n_mc   = len(refmult_mc)
 
-    # Sort descending (most central = highest RefMult)
-    data_sorted = np.sort(refmult_data)[::-1]
-    mc_order    = np.argsort(refmult_mc)[::-1]
-    mc_sorted   = refmult_mc[mc_order]
-    np_sorted   = npart_mc[mc_order]
-    nc_sorted   = ncoll_mc[mc_order]
+    # --- Build data histogram (full range, unit-width bins) ---
+    rm_max = max(int(refmult_data.max()), len(mc_counts) - 1)
+    data_bins = np.arange(0, rm_max + 2)
+    h_data, _ = np.histogram(refmult_data, bins=data_bins)
+    # Cumulative from top: cum_data[i] = number of data events with RefMult >= i
+    cum_data = np.cumsum(h_data[::-1])[::-1]
 
+    # --- Scale MC to match data at the crossover point ---
+    # Find crossover RefMult from data (top data_fraction_pct%)
+    crossover_count = data_fraction_pct / 100.0 * n_data
+    # Smallest RefMult where cum_data >= crossover_count
+    # cum_data is decreasing; search from the right
+    rm_crossover = 0
+    for rm in range(len(cum_data) - 1, -1, -1):
+        if cum_data[rm] >= crossover_count:
+            rm_crossover = rm
+            break
+
+    # MC cumulative (pad/trim to same length as data)
+    n_bins = len(h_data)
+    if len(mc_counts) >= n_bins:
+        mc_hist = mc_counts[:n_bins].copy()
+    else:
+        mc_hist = np.zeros(n_bins, dtype=np.float64)
+        mc_hist[:len(mc_counts)] = mc_counts
+    cum_mc = np.cumsum(mc_hist[::-1])[::-1]
+
+    # Scale: MC above crossover should equal data above crossover
+    mc_above = cum_mc[rm_crossover] if rm_crossover < len(cum_mc) else 0
+    data_above = cum_data[rm_crossover] if rm_crossover < len(cum_data) else 0
+    mc_scale = data_above / max(mc_above, 1e-9)
+    cum_mc_scaled = cum_mc * mc_scale
+
+    print(f"  Crossover: RefMult={rm_crossover}, data_above={data_above:.0f}, "
+          f"mc_scale={mc_scale:.4f}")
+
+    # --- Build table by integrating from top ---
     for i in range(len(bin_edges_pct) - 1):
         pct_lo = bin_edges_pct[i]
         pct_hi = bin_edges_pct[i + 1]
         label  = f"{pct_lo:.0f}-{pct_hi:.0f}%"
 
-        # Decide source: data or MC
+        # Target counts from total data (each 5% = 0.05 * n_data)
+        count_lo = pct_lo / 100.0 * n_data  # events above rm_high
+        count_hi = pct_hi / 100.0 * n_data  # events above rm_low
+
         use_data = pct_hi <= data_fraction_pct
 
         if use_data:
-            # RefMult cuts from experimental data
-            idx_lo = int(np.floor(pct_lo / 100 * n_data))
-            idx_hi = int(np.floor(pct_hi / 100 * n_data))
-            idx_lo = min(idx_lo, n_data - 1)
-            idx_hi = min(idx_hi, n_data - 1)
-            rm_high = int(data_sorted[idx_lo])
-            rm_low  = int(data_sorted[idx_hi])
-            # Npart/Ncoll from MC in same refmult range
-            mask_mc = (refmult_mc >= rm_low) & (refmult_mc <= rm_high)
+            # From data cumulative: find RefMult where cum_data crosses target
+            rm_high = _find_rm_at_cumcount(cum_data, count_lo)
+            rm_low  = _find_rm_at_cumcount(cum_data, count_hi, undershoot=True)
         else:
-            # RefMult cuts from MC
-            idx_lo = int(np.floor(pct_lo / 100 * n_mc))
-            idx_hi = int(np.floor(pct_hi / 100 * n_mc))
-            idx_lo = min(idx_lo, n_mc - 1)
-            idx_hi = min(idx_hi, n_mc - 1)
-            rm_high = int(mc_sorted[idx_lo])
-            rm_low  = int(mc_sorted[idx_hi])
-            mask_mc = (refmult_mc >= rm_low) & (refmult_mc <= rm_high)
+            # From scaled MC cumulative
+            rm_high = _find_rm_at_cumcount(cum_mc_scaled, count_lo)
+            rm_low  = _find_rm_at_cumcount(cum_mc_scaled, count_hi, undershoot=True)
 
-        # Npart / Ncoll for events in this bin
+        # Npart/Ncoll from stochastic MC events in this RefMult range
+        mask_mc = (refmult_mc >= rm_low) & (refmult_mc <= rm_high)
         if mask_mc.sum() > 0:
             np_mean = float(npart_mc[mask_mc].mean())
             np_std  = float(npart_mc[mask_mc].std())
@@ -143,12 +202,17 @@ def build_centrality_table(
         else:
             np_mean = np_std = nc_mean = nc_std = np.nan
 
+        # Actual data fraction in this bin
+        data_in_bin = int(np.sum((refmult_data >= rm_low) & (refmult_data <= rm_high)))
+        data_frac = data_in_bin / n_data * 100 if n_data > 0 else 0.0
+
         table.append({
             "centrality": label,
             "pct_lo": pct_lo,
             "pct_hi": pct_hi,
             "refmult_high": rm_high,
             "refmult_low":  rm_low,
+            "data_fraction_pct": round(data_frac, 2),
             "source": "data" if use_data else "mc",
             "npart_mean": np_mean,
             "npart_err":  np_std,
@@ -160,41 +224,78 @@ def build_centrality_table(
     return table
 
 
+def _find_rm_at_cumcount(cum: np.ndarray, target: float,
+                         undershoot: bool = False) -> int:
+    """
+    Find RefMult where cumulative count from the top crosses *target*.
+    cum[i] = number of events with RefMult >= i (decreasing array).
+
+    undershoot=False (default): smallest rm where cum[rm] >= target.
+    undershoot=True:  largest rm where cum[rm] < target  (i.e. rm+1),
+        so the bin does NOT include more events than the target.
+    """
+    if target <= 0:
+        return len(cum) - 1
+    # Search from right (high RefMult) to left (low RefMult)
+    for rm in range(len(cum) - 1, -1, -1):
+        if cum[rm] >= target:
+            if undershoot:
+                return min(rm + 1, len(cum) - 1)
+            return rm
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Trigger efficiency correction
 # ---------------------------------------------------------------------------
 
 def compute_trigger_efficiency(
     refmult_data: np.ndarray,
-    refmult_mc: np.ndarray,
+    mc_counts: np.ndarray,
     fit_range: Tuple[float, float],
     rm_max: int = 500,
     weights: Optional[np.ndarray] = None,
+    norm_range: Optional[Tuple[float, float]] = None,
 ) -> dict:
     """
     Compute MC/data ratio as function of RefMult and fit with rational function.
-    Optionally weighted (cumulative weight = weight_vz2 only).
 
-    Returns dict with:
-        params         : fit parameters
-        rm_grid        : RefMult values for plotting
-        ratio_data     : raw MC/data ratio per bin
-        ratio_fit      : fitted curve
-        success        : bool
+    Parameters
+    ----------
+    refmult_data : data RefMult array
+    mc_counts    : analytical MC histogram (smooth, from build_analytical_mc_histogram).
+                   Must cover bins [0, rm_max+1) with unit width.
+    fit_range    : RefMult range for the rational-function fit
+    rm_max       : upper limit for histogram
+    weights      : per-event weights for data (cumulative weight_vz2)
+    norm_range   : RefMult range for MC-to-data normalization (default: Glauber
+                   fit range). Should be where MC matches data well.
+
+    Returns dict with params, rm_grid, ratio_data, ratio_fit, success.
     """
     bins = np.arange(0, rm_max + 2)
     centers = 0.5 * (bins[:-1] + bins[1:])
 
     h_data, _ = np.histogram(refmult_data, bins=bins, weights=weights)
-    h_mc,   _ = np.histogram(refmult_mc,   bins=bins)
 
-    # Normalize MC to data
-    d_total = h_data.sum()
-    m_total = h_mc.sum()
-    if m_total == 0 or d_total == 0:
+    # mc_counts may cover a different range; truncate/pad to match
+    n_bins = len(centers)
+    if len(mc_counts) >= n_bins:
+        h_mc = mc_counts[:n_bins].copy()
+    else:
+        h_mc = np.zeros(n_bins, dtype=np.float64)
+        h_mc[:len(mc_counts)] = mc_counts
+
+    # Normalize MC to data within norm_range (Glauber fit range)
+    nr = norm_range if norm_range is not None else fit_range
+    nr_lo, nr_hi = int(nr[0]), int(nr[1])
+    nr_mask = (centers >= nr_lo) & (centers <= nr_hi)
+    d_fit = h_data[nr_mask].sum()
+    m_fit = h_mc[nr_mask].sum()
+    if m_fit == 0 or d_fit == 0:
         return {"success": False, "params": None}
 
-    h_mc_norm = h_mc * (d_total / m_total)
+    h_mc_norm = h_mc * (d_fit / m_fit)
 
     # Ratio MC/data (avoid division by zero)
     mask_nonzero = h_data > 0
@@ -303,27 +404,38 @@ def run_step5(
     # weight_bbc, weight_zdc, weight_vz1 are already baked into refmult_corr.
     w_cumul = events.get("weight_vz2", np.ones(len(refmult_data), dtype=np.float32))
 
-    print("Step 5: generating MC RefMult distribution...")
+    # Analytical MC histogram (smooth, for percentile cuts + trigger eff)
+    print("Step 5: building analytical MC RefMult histogram...")
+    mc_counts, mc_centers = build_analytical_mc_histogram(
+        glauber_table, best_params, rm_max=500
+    )
+    print(f"  Analytical MC: {mc_counts.sum():.0f} weighted events, "
+          f"{len(mc_counts)} bins")
+
+    # Stochastic MC (for Npart/Ncoll averages per centrality bin)
+    print("  Generating stochastic MC for Npart/Ncoll lookup...")
     refmult_mc, npart_mc, ncoll_mc = generate_mc_refmult(
         glauber_table, best_params, n_trials=5, seed=42
     )
-
     print(f"  Data: {len(refmult_data):,} events   "
-          f"MC: {len(refmult_mc):,} events")
+          f"Stochastic MC: {len(refmult_mc):,} events")
 
-    # Build centrality table
+    # Build centrality table (analytical MC for cuts, stochastic for Npart/Ncoll)
     print("  Building centrality table...")
     cent_table = build_centrality_table(
-        refmult_data, refmult_mc, npart_mc, ncoll_mc,
+        refmult_data, mc_counts, refmult_mc, npart_mc, ncoll_mc,
         bin_edges_pct, data_frac_pct
     )
 
-    # Trigger efficiency correction (uses cumulative weights when histogramming)
+    # Trigger efficiency correction (analytical MC vs data)
     trigger_eff = {"success": False, "params": None}
     if eff_enabled:
-        print(f"  Fitting trigger efficiency (RefMult {eff_fit_range})...")
+        glauber_fit_range = tuple(config.get("glauber", {}).get("fit_range", [30, 500]))
+        print(f"  Fitting trigger efficiency (RefMult {eff_fit_range}), "
+              f"norm range {glauber_fit_range}...")
         trigger_eff = compute_trigger_efficiency(
-            refmult_data, refmult_mc, eff_fit_range, weights=w_cumul
+            refmult_data, mc_counts, eff_fit_range, weights=w_cumul,
+            norm_range=glauber_fit_range
         )
         if trigger_eff["success"]:
             print(f"  Trigger eff fit: chi2/ndf={trigger_eff['chi2_ndf']:.2f}")
@@ -338,11 +450,13 @@ def run_step5(
     )
 
     # Print centrality table
-    print(f"\n{'Centrality':>12} {'RefMult':>12} {'Npart':>10} {'Ncoll':>10}")
-    print("-" * 50)
+    print(f"\n{'Centrality':>12} {'RefMult':>12} {'Data%':>7} {'Src':>4} {'Npart':>10} {'Ncoll':>10}")
+    print("-" * 62)
     for row in cent_table:
         print(f"  {row['centrality']:>10}  "
               f"{row['refmult_low']:>4}-{row['refmult_high']:<4}  "
+              f"{row['data_fraction_pct']:>5.1f}%  "
+              f"{row['source']:>4}  "
               f"{row['npart_mean']:>8.1f}  {row['ncoll_mean']:>8.1f}")
 
     # Sanity check: Npart in 0-5% should be ~336 for Au+Au 7.7 GeV
@@ -369,10 +483,10 @@ def run_step5(
     weight_vz1 = events.get("weight_vz1", np.ones(len(refmult_data), dtype=np.float32))
     weight_vz2 = events.get("weight_vz2", np.ones(len(refmult_data), dtype=np.float32))
 
-    # Total weight: all corrections combined
-    # weight_vz1 is included even though it is already baked into refmult_corr,
-    # so that users computing per-event quantities can reconstruct the full correction chain.
-    weight_total = (weight_bbc * weight_zdc * weight_vz1 * weight_vz2 * trigger_weights)
+    # Total weight: only pure event weights (not baked into refmult_corr).
+    # weight_bbc, weight_zdc, weight_vz1 are already baked into refmult_corr
+    # via stochastic rounding — including them here would double-count.
+    weight_total = weight_vz2 * trigger_weights
 
     # Save outputs
     save_yaml(cent_table, output_dir, "centrality_table")
@@ -410,5 +524,7 @@ def run_step5(
         "centrality_table": cent_table,
         "trigger_weights":  trigger_weights,
         "trigger_eff":      trigger_eff,
+        "mc_counts":        mc_counts,
+        "mc_centers":       mc_centers,
         "metrics":          metrics,
     }

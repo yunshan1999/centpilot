@@ -42,6 +42,7 @@ lumi_correction:
 
 # --- Step 1: Pileup rejection ---
 pileup:
+  sam2_checkpoint: /home/yunshan/agent/checkpoints/sam2_hiera_tiny.pt
   # Broad Vz bins for 2D analysis
   vz_bin_edges: [-145, -87, -29, 29, 87, 145]   # 5 bins
   # TOFMatch fit range per Vz bin (list of [min, max] pairs, one per bin)
@@ -106,7 +107,7 @@ glauber:
   # Override per energy in energy_*.yaml.
   grid_search:
     n_grid:   10    # steps per parameter (total = n_grid^4 = 10,000)
-    n_report: 10    # number of best-fit figures to save
+    n_report: 5     # number of best-fit results to report
     npp: [0.1, 5.0]
     k:   [0.1, 10.0]
     x:   [0.0, 1.0]

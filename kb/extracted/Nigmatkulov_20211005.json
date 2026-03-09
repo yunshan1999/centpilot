@@ -1,0 +1,70 @@
+[
+  {
+    "pdf": "Nigmatkulov_20211005.pdf",
+    "pdf_stem": "Nigmatkulov_20211005",
+    "page": 1,
+    "text": "Centrality for BES-II and \nfuture datasets\nGrigory Nigmatkulov for the STAR Collaboration\nOctober 5, 2021\n\n[Figure descriptions]\nMEPhI\nSTAR\nCentrality for BES-II and future datasets\nGrigory Nigmatkulov for the STAR Collaboration\nOctober 5, 2021",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_20211005_p1.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 0
+  },
+  {
+    "pdf": "Nigmatkulov_20211005.pdf",
+    "pdf_stem": "Nigmatkulov_20211005",
+    "page": 2,
+    "text": "Items listed by PAC\n\u2022 Goal\n\u2022 Provide standard pileup rejection criteria, bad run list and centrality determination \nfor all BES-II data sets to the entire collaboration\n\u2022 People\n\u2022 Zachary Sweger (UC Davis), Ashik Ikbal (KSU), Xin Zhang (IMP), \nLike Liu (CCNU), Zuowen Liu (CCNU), Shuai Zhou (CCNU)\n\u2022 Software\n\u2022 Reuse the codes developed over the last years (Automated QA, acceptance \ncorrections, Glauber, ...)\n\u2022 Put it as a standard package under StRoot\n\u2022 Provide documentation\n\u2022 Approval\n\u2022 For Run QA, results should be discussed and approved in the QA board meeting. For \ncentrality, results should be discussed and approved in the centrality focus meeting.\n2",
+    "energy": null,
+    "step": "pileup",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_20211005_p2.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "Nigmatkulov_20211005.pdf",
+    "pdf_stem": "Nigmatkulov_20211005",
+    "page": 3,
+    "text": "Selected items\nQA:\n1.\nGenerate histograms for QA by running over the 19.6 GeV data. Take input \nfrom QA board and different working groups on which quantities should be \nincluded in the QA list.\n2.\nAutomated pile-up algorithm (Zach already has it) see page 12 (description) \nand 34 (how to run): \nhttps://drupal.star.bnl.gov/STAR/system/files/isobar_analysis_note_v3.pdf\n3.\nAutomated run-by-run QA algorithm, see page see page 9 (description) and \npage 34 (how to run): \nhttps://drupal.star.bnl.gov/STAR/system/files/isobar_analysis_note_v3.pdf\nThere are two algorithms, use the new algorithm which is more advanced and \nbetter in detecting bad runs.\n4.\nCollect all the documentation on fast offline QA preformed during data taking \nand investigate why algorithms are reject a specific run and what source of the \nproblem.\n5.\nOptional step: Do a noise audit by comparing algorithm output with a \nconventional QA already performed by an analyzer.\n3",
+    "energy": "19p6",
+    "step": "pileup",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_20211005_p3.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "Nigmatkulov_20211005.pdf",
+    "pdf_stem": "Nigmatkulov_20211005",
+    "page": 4,
+    "text": "Selected items\nGlauber:\n1. Default (nucleon Glauber): two-component Kharzeev-Nardi model\n2. Request from PWG is to have a finer centrality binning\n3. Systematic uncertainty estimation (could be improved w.r.t. the BES-I)\n4. Including several detector subsystems for centrality determination \n(EPD, TOF, BEMC?). Bayesian definition of the centrality?\nDatasets:\n\u2022\nBES-II\n\u2022\nIsobars (need to be revisited due to Nch difference between Ru/Zr)\n\u2022\nOther sets (small systems \u2013 need more input from PWGs, need to \nhave quark Glauber, from multiplicity/event activity)\n4",
+    "energy": null,
+    "step": "glauber",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_20211005_p4.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "Nigmatkulov_20211005.pdf",
+    "pdf_stem": "Nigmatkulov_20211005",
+    "page": 0,
+    "text": "Centrality for BES-II and \nfuture datasets\nGrigory Nigmatkulov for the STAR Collaboration\nOctober 5, 2021\n\n[Figure descriptions]\nMEPhI\nSTAR\nCentrality for BES-II and future datasets\nGrigory Nigmatkulov for the STAR Collaboration\nOctober 5, 2021\n---\nItems listed by PAC\n\u2022 Goal\n\u2022 Provide standard pileup rejection criteria, bad run list and centrality determination \nfor all BES-II data sets to the entire collaboration\n\u2022 People\n\u2022 Zachary Sweger (UC Davis), Ashik Ikbal (KSU), Xin Zhang (IMP), \nLike Liu (CCNU), Zuowen Liu (CCNU), Shuai Zhou (CCNU)\n\u2022 Software\n\u2022 Reuse the codes developed over the last years (Automated QA, acceptance \ncorrections, Glauber, ...)\n\u2022 Put it as a standard package under StRoot\n\u2022 Provide documentation\n\u2022 Approval\n\u2022 For Run \n---\nSelected items\nGlauber:\n1. Default (nucleon Glauber): two-component Kharzeev-Nardi model\n2. Request from PWG is to have a finer centrality binning\n3. Systematic uncertainty estimation (could be improved w.r.t. the BES-I)\n4. Including several detector subsystems for centrality determination \n(EPD, TOF, BEMC?). Bayesian definition of the centrality?\nDatasets:\n\u2022\nBES-II\n\u2022\nIsobars (need to be revisited due to Nch difference between Ru/Zr)\n\u2022\nOther sets (small systems \u2013 need more input from PWGs, need ",
+    "energy": "19p6",
+    "step": null,
+    "source": "slide",
+    "granularity": "document",
+    "image_path": null,
+    "extraction": "concat"
+  }
+]

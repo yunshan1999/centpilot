@@ -8,6 +8,7 @@ Context is trimmed to the last MAX_HISTORY_TURNS to keep responses fast.
 
 import json
 import os
+import time
 
 import google.generativeai as genai
 from google.generativeai import protos
@@ -124,7 +125,11 @@ def _trim_history(history: list, max_turns: int) -> list:
 # ---------------------------------------------------------------------------
 
 def _build_schema(pdef: dict) -> protos.Schema:
-    ptype = _TYPE_MAP.get(pdef.get("type", "string").upper(), protos.Type.STRING)
+    raw_type = pdef.get("type")
+    if raw_type is None:
+        ptype = protos.Type.TYPE_UNSPECIFIED
+    else:
+        ptype = _TYPE_MAP.get(raw_type.upper(), protos.Type.STRING)
     kwargs = dict(type_=ptype, description=pdef.get("description", ""))
     if "enum" in pdef:
         kwargs["enum"] = pdef["enum"]
@@ -206,16 +211,36 @@ class Orchestrator:
         Returns dict with:
           - "text": final text response
           - "images": list of {"mime_type", "data"} for inline images
+          - "timing": list of {"phase", "detail", "duration_s"} entries
         """
         self.session.log_message("user", user_message)
         images = []
+        kb_refs = []
+        timing = []
+        t_total = time.monotonic()
 
+        t0 = time.monotonic()
         response = self.chat.send_message(user_message)
+        timing.append({"phase": "llm", "detail": "initial", "duration_s": round(time.monotonic() - t0, 2)})
 
         # Tool-use loop
-        for _ in range(10):
+        for loop_i in range(10):
+            candidate = response.candidates[0]
+            # Handle MALFORMED_FUNCTION_CALL (finish_reason 6) — Gemini
+            # generated a tool call that doesn't match the declared schema.
+            # Feed the error back so the model can retry.
+            fr = getattr(candidate, 'finish_reason', None)
+            if fr == 6:  # MALFORMED_FUNCTION_CALL
+                t0 = time.monotonic()
+                response = self.chat.send_message(
+                    "Your previous function call was malformed. "
+                    "Please retry with correct parameter types."
+                )
+                timing.append({"phase": "llm", "detail": f"retry_malformed_{loop_i}", "duration_s": round(time.monotonic() - t0, 2)})
+                continue
+
             fn_calls = [
-                p for p in (response.candidates[0].content.parts or [])
+                p for p in (candidate.content.parts or [])
                 if p.function_call
             ]
             if not fn_calls:
@@ -225,9 +250,12 @@ class Orchestrator:
             fn_response_parts = []
             for part in fn_calls:
                 fc = part.function_call
+                t0 = time.monotonic()
                 result = dispatch_tool(fc.name, dict(fc.args), self.session)
+                dt = round(time.monotonic() - t0, 2)
+                timing.append({"phase": "tool", "detail": fc.name, "duration_s": dt})
 
-                # Handle image results from view_plot
+                # Handle image results from view_plot (single image)
                 if isinstance(result, dict) and "data" in result:
                     images.append({
                         "mime_type": result["mime_type"],
@@ -237,6 +265,18 @@ class Orchestrator:
                     result_payload = {
                         "result": f"[Image displayed: {result.get('path', 'plot')}]"
                     }
+                # Handle multi-image results from step tools
+                elif isinstance(result, dict) and "images" in result:
+                    displayed = []
+                    for img in result["images"]:
+                        images.append(img)
+                        displayed.append(img.get("path", "plot"))
+                    text = result.get("text", "")
+                    img_list = "\n".join(f"  [Image displayed: {p}]" for p in displayed)
+                    result_payload = {"result": f"{text}\n{img_list}"}
+                elif isinstance(result, dict) and "kb_references" in result:
+                    kb_refs.extend(result.get("kb_references", []))
+                    result_payload = {"result": result.get("text", str(result))}
                 elif isinstance(result, dict):
                     result_payload = {"result": str(result)}
                 else:
@@ -249,7 +289,9 @@ class Orchestrator:
                     )
                 ))
 
+            t0 = time.monotonic()
             response = self.chat.send_message(fn_response_parts)
+            timing.append({"phase": "llm", "detail": f"after_tools_{loop_i}", "duration_s": round(time.monotonic() - t0, 2)})
 
         # Extract final text
         text_parts = [
@@ -264,7 +306,15 @@ class Orchestrator:
         # Persist full history to disk for reconnect resumption
         self._save_history()
 
-        return {"text": final_text, "images": images}
+        total_s = round(time.monotonic() - t_total, 2)
+        timing.append({"phase": "total", "detail": "end_to_end", "duration_s": total_s})
+
+        # Log timing summary
+        print(f"[orchestrator] Timing ({total_s}s total):")
+        for t in timing:
+            print(f"  {t['phase']:5s}  {t['duration_s']:6.2f}s  {t['detail']}")
+
+        return {"text": final_text, "images": images, "kb_references": kb_refs, "timing": timing}
 
     def _save_history(self):
         try:

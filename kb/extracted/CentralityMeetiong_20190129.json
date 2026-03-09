@@ -1,0 +1,56 @@
+[
+  {
+    "pdf": "CentralityMeetiong_20190129.pdf",
+    "pdf_stem": "CentralityMeetiong_20190129",
+    "page": 1,
+    "text": "Centrality \nDefinition in STAR\n(a way to \nproceed)\nGrigory Nigmatkulov\nNational Research Nuclear University MEPhI",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/CentralityMeetiong_20190129_p1.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "CentralityMeetiong_20190129.pdf",
+    "pdf_stem": "CentralityMeetiong_20190129",
+    "page": 2,
+    "text": "Organization\nUtilize existing package: StRefMultCorr\nIt has been moved to StRoot. From now, one can download it using: \ncvs co StRoot/StRefMultCorr\nThe current maintainer is Toshihiro Nonaka (thanks a lot!!)\nWe will make centrality meeting by requests\nNeed to address next questions:\n2010\n2011\n2014\n20XX\n2",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/CentralityMeetiong_20190129_p2.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "CentralityMeetiong_20190129.pdf",
+    "pdf_stem": "CentralityMeetiong_20190129",
+    "page": 3,
+    "text": "Questions/suggestions/requirements\nAb initio defined plots for centrality definition approval should be \ndefined\nPAs working on the definitions must present results of their studies. \nEach should be discussed and satisfy the requirements\nThe centrality studies should be documented and a web page with \nthe details should exist\nThe StRefMultCorr maintainer officially adds it to the StRefMultCorr\nWhat else should be included?\n2010\n2011\n2014\n20XX\n3",
+    "energy": null,
+    "step": "centrality",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/CentralityMeetiong_20190129_p3.png",
+    "extraction": "pymupdf",
+    "n_images": 0,
+    "n_tables": 0
+  },
+  {
+    "pdf": "CentralityMeetiong_20190129.pdf",
+    "pdf_stem": "CentralityMeetiong_20190129",
+    "page": 0,
+    "text": "Centrality \nDefinition in STAR\n(a way to \nproceed)\nGrigory Nigmatkulov\nNational Research Nuclear University MEPhI\n---\nOrganization\nUtilize existing package: StRefMultCorr\nIt has been moved to StRoot. From now, one can download it using: \ncvs co StRoot/StRefMultCorr\nThe current maintainer is Toshihiro Nonaka (thanks a lot!!)\nWe will make centrality meeting by requests\nNeed to address next questions:\n2010\n2011\n2014\n20XX\n2\n---\nQuestions/suggestions/requirements\nAb initio defined plots for centrality definition approval should be \ndefined\nPAs working on the definitions must present results of their studies. \nEach should be discussed and satisfy the requirements\nThe centrality studies should be documented and a web page with \nthe details should exist\nThe StRefMultCorr maintainer officially adds it to the StRefMultCorr\nWhat else should be included?\n2010\n2011\n2014\n20XX\n3",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "document",
+    "image_path": null,
+    "extraction": "concat"
+  }
+]

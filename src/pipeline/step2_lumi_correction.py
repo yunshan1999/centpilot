@@ -60,10 +60,14 @@ def _rate_profile(
     n_bins: int,
     refmult_cut: Optional[float] = None,
     weights: Optional[np.ndarray] = None,
+    pct_lo: float = 1.0,
+    pct_hi: float = 99.0,
+    abs_range: Optional[list] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Compute <RefMult> vs rate in n_bins equal-width rate bins.
     If refmult_cut is given, only include events with RefMult > refmult_cut.
+    abs_range overrides pct_lo/pct_hi with explicit [lo, hi] values.
 
     Returns (rate_centers, mean_rm, stderr_rm, n_events_per_bin).
     """
@@ -72,7 +76,10 @@ def _rate_profile(
     rm   = refmult[mask].astype(float)
     w    = weights[mask].astype(float) if weights is not None else None
 
-    lo, hi = np.percentile(r, [1, 99])  # robust range ignoring outliers
+    if abs_range:
+        lo, hi = float(abs_range[0]), float(abs_range[1])
+    else:
+        lo, hi = np.percentile(r, [pct_lo, pct_hi])
     if lo >= hi:
         empty = np.zeros(n_bins)
         return empty, empty, empty, empty.astype(int)
@@ -163,6 +170,8 @@ def _plot_profile(
     refmult_cut: float,
     out_dir: Path,
     prefix: str,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> None:
     """Generate two QA plots: nocut and cut profiles."""
     # --- Plot A: no RefMult cut ---
@@ -175,6 +184,10 @@ def _plot_profile(
     ax.set_title(f"<RefMult> vs {rate_label} rate (no cut)", fontsize=13)
     ax.legend(fontsize=10)
     ax.grid(True, alpha=0.25)
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
     plt.tight_layout()
     out_nocut = out_dir / f"{prefix}_nocut.png"
     plt.savefig(out_nocut, dpi=150)
@@ -198,6 +211,10 @@ def _plot_profile(
     ax.set_title(f"<RefMult> vs {rate_label} rate (RefMult > {refmult_cut:.0f})", fontsize=13)
     ax.legend(fontsize=10)
     ax.grid(True, alpha=0.25)
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
     plt.tight_layout()
     out_cut = out_dir / f"{prefix}_cut.png"
     plt.savefig(out_cut, dpi=150)
@@ -270,7 +287,7 @@ def _process_one_rate(
     # --- QA plots ---
     try:
         _plot_profile(
-            centers, mean_nc, se_nc, centers_c, mean_c, se_c,
+            centers, mean_nc, se_nc, mean_c, se_c,
             fit, rate_label, refmult_cut, out_dir, plot_prefix,
         )
     except Exception as e:

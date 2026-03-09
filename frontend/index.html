@@ -64,29 +64,6 @@
     font-size: 18px;
   }
 
-  .step-list { list-style: none; }
-  .step-list li {
-    padding: 8px 10px;
-    border-radius: 6px;
-    margin-bottom: 4px;
-    font-size: 12px;
-    font-family: var(--mono);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text2);
-  }
-  .step-list li .dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: #d1d5db;
-    flex-shrink: 0;
-  }
-  .step-list li.done .dot { background: var(--green); }
-  .step-list li.next .dot { background: var(--yellow); }
-  .step-list li.done { color: var(--green); }
-  .step-list li.next { color: var(--yellow); background: rgba(217,119,6,0.08); }
-
   .sidebar .session-controls {
     margin-top: auto;
     display: flex;
@@ -171,6 +148,27 @@
     border: 1px solid #fca5a5;
     color: #dc2626;
   }
+  .msg.system {
+    align-self: center;
+    background: #fefce8;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-style: italic;
+  }
+
+  .msg.timing-msg {
+    align-self: flex-end;
+    background: #f8f9fa;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.78em;
+    font-family: monospace;
+    padding: 4px 10px;
+    max-width: 60%;
+  }
+  .msg.timing-msg summary { cursor: pointer; }
+  .timing-phase { font-weight: 600; color: #475569; }
+  .timing-dur { color: #0369a1; }
 
   .msg img {
     max-width: 100%;
@@ -295,6 +293,8 @@
   }
   .input-area button:hover { opacity: 0.9; }
   .input-area button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #cancel-btn { background: #e74c3c; }
+  #cancel-btn:hover { background: #c0392b; }
 
   /* Loading indicator */
   .loading {
@@ -362,25 +362,91 @@
   }
   .modal .btn-approve { background: var(--green); color: white; }
   .modal .btn-reject { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+
+  /* KB reference cards */
+  .kb-ref-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 8px 0;
+    max-width: 85%;
+    align-self: flex-start;
+    font-size: 13px;
+    overflow: hidden;
+  }
+  .ref-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ref-header:hover { background: rgba(0,0,0,0.03); }
+  .ref-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .ref-badge.slide { background: #dbeafe; color: #1d4ed8; }
+  .ref-badge.user  { background: #d1fae5; color: #065f46; }
+  .ref-source { font-weight: 500; color: var(--text); flex: 1; }
+  .ref-score  { color: var(--text2); font-size: 11px; font-family: var(--mono); }
+  .ref-toggle { color: var(--text2); font-size: 11px; }
+  .ref-body {
+    display: none;
+    padding: 0 12px 10px;
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .ref-body.expanded { display: block; }
+  .ref-body img {
+    max-width: 100%;
+    border-radius: 6px;
+    margin-top: 8px;
+    display: block;
+    cursor: pointer;
+  }
+  .ref-body img.enlarged {
+    max-width: none;
+    width: 90vw;
+    position: fixed;
+    top: 5vh;
+    left: 5vw;
+    z-index: 200;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+
+  /* Save to KB button */
+  .save-kb-btn {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .save-kb-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .save-kb-btn.saved { background: var(--green); color: white; border-color: var(--green); cursor: default; }
 </style>
 </head>
 <body>
 
 <!-- Sidebar -->
 <div class="sidebar">
-  <h2>Pipeline Status</h2>
+  <h2>Centrality Agent</h2>
   <div class="energy-badge" id="energy-badge">
     <div>Energy</div>
     <strong id="energy-label">--</strong>
     <div style="font-size:11px; color:var(--text2)" id="energy-sub"></div>
   </div>
-  <ul class="step-list" id="step-list">
-    <li id="sl-step1"><span class="dot"></span>Step 1: Pileup rejection</li>
-    <li id="sl-step2"><span class="dot"></span>Step 2: Lumi correction</li>
-    <li id="sl-step3"><span class="dot"></span>Step 3: Vz correction</li>
-    <li id="sl-step4"><span class="dot"></span>Step 4: Glauber fit</li>
-    <li id="sl-step5"><span class="dot"></span>Step 5: Centrality</li>
-  </ul>
   <div class="session-controls">
     <select id="energy-select">
       <option value="7p7">7.7 GeV</option>
@@ -416,6 +482,7 @@
     <textarea id="input" placeholder="Ask about the pipeline, request a step run, or view plots..."
               rows="1" onkeydown="handleKey(event)" disabled></textarea>
     <button id="send-btn" onclick="sendMessage()" disabled>Send</button>
+    <button id="cancel-btn" onclick="cancelRun()" style="display:none">Cancel</button>
   </div>
 </div>
 
@@ -437,6 +504,7 @@ const messagesEl = document.getElementById('messages');
 const inputEl = document.getElementById('input');
 const sendBtn = document.getElementById('send-btn');
 const loadingEl = document.getElementById('loading');
+const cancelBtn = document.getElementById('cancel-btn');
 
 let sessionActive = false;
 
@@ -458,17 +526,29 @@ async function startSession() {
     document.getElementById('energy-label').textContent = `${data.energy_gev} GeV`;
     document.getElementById('energy-sub').textContent =
       `label: ${data.energy}` + (data.fresh ? ' · fresh' : '');
-    updateStepList(data.completed_steps, data.next_step);
     const freshNote = data.fresh
       ? '\n\n**Fresh start**: existing output in output/' + data.energy + '/ will be ignored — steps run from scratch.'
       : '';
     const warnNote = (data.warnings && data.warnings.length)
       ? '\n\n⚠️ **Warnings:**\n' + data.warnings.map(w => '- ' + w).join('\n')
       : '';
+    const stepNames = {
+      step1: 'Pileup rejection',
+      step2: 'Luminosity correction',
+      step3: 'Vz correction',
+      step4: 'Glauber fit',
+      step5: 'Centrality definition',
+    };
+    const doneList = data.completed_steps.map(s => stepNames[s] || s);
+    const doneText = doneList.length
+      ? `Completed: ${doneList.join(', ')}.`
+      : 'No steps completed yet.';
+    const nextText = data.next_step
+      ? `Next: ${stepNames[data.next_step] || data.next_step}.`
+      : 'All steps complete.';
     addMessage('assistant',
-      `Session started for ${data.energy_gev} GeV. ` +
-      `${data.completed_steps.length}/5 steps complete. ` +
-      (data.next_step ? `Next: ${data.next_step}.` : 'All steps complete.') +
+      `Session started for Au+Au @ ${data.energy_gev} GeV. ` +
+      `${doneText} ${nextText}` +
       freshNote + warnNote +
       `\n\nTry: "what data files are available?" or "what is the pipeline status?"`
     );
@@ -478,23 +558,6 @@ async function startSession() {
   }
 }
 
-function updateStepList(completed, nextStep) {
-  const steps = ['step1','step2','step3','step4','step5'];
-  steps.forEach(s => {
-    const el = document.getElementById('sl-' + s);
-    el.className = '';
-    if (completed.includes(s)) el.className = 'done';
-    else if (s === nextStep) el.className = 'next';
-  });
-}
-
-async function refreshStatus() {
-  try {
-    const res = await fetch('/api/status');
-    const data = await res.json();
-    updateStepList(data.completed_steps, data.next_step);
-  } catch (e) {}
-}
 
 function addMessage(role, content) {
   const div = document.createElement('div');
@@ -511,9 +574,85 @@ function addMessage(role, content) {
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
   div.innerHTML = html;
+
+  // Add "Save to KB" button on assistant messages
+  if (role === 'assistant' && content.length > 20) {
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'save-kb-btn';
+    saveBtn.textContent = 'Save to KB';
+    saveBtn.onclick = async function() {
+      if (saveBtn.classList.contains('saved')) return;
+      try {
+        const res = await fetch('/api/kb/save', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({text: content, tags: []}),
+        });
+        if (res.ok) {
+          saveBtn.textContent = 'Saved';
+          saveBtn.classList.add('saved');
+        } else {
+          const data = await res.json();
+          saveBtn.textContent = 'Error: ' + (data.detail || 'failed');
+        }
+      } catch (e) {
+        saveBtn.textContent = 'KB not ready';
+      }
+    };
+    div.appendChild(saveBtn);
+  }
+
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   return div;
+}
+
+function addKbReference(ref) {
+  const card = document.createElement('div');
+  card.className = 'kb-ref-card';
+
+  const badgeClass = ref.source === 'user' ? 'user' : 'slide';
+  const sourceLabel = ref.source_label || ref.pdf || 'Reference';
+  const score = ref.score !== undefined ? ref.score.toFixed(3) : '';
+
+  const header = document.createElement('div');
+  header.className = 'ref-header';
+  header.innerHTML = `
+    <span class="ref-badge ${badgeClass}">${badgeClass}</span>
+    <span class="ref-source">${escapeHtml(sourceLabel)}</span>
+    ${score ? `<span class="ref-score">${score}</span>` : ''}
+    <span class="ref-toggle">&#9654;</span>
+  `;
+
+  const body = document.createElement('div');
+  body.className = 'ref-body';
+
+  // Text preview
+  const textEl = document.createElement('div');
+  textEl.textContent = ref.text_preview || ref.full_text || '';
+  body.appendChild(textEl);
+
+  // Slide image (if available)
+  if (ref.image_path) {
+    const imgPath = ref.image_path.replace(/^kb\/images\//, '');
+    const img = document.createElement('img');
+    img.src = `/api/kb/image/${imgPath}`;
+    img.alt = sourceLabel;
+    img.loading = 'lazy';
+    img.onclick = function() { this.classList.toggle('enlarged'); };
+    body.appendChild(img);
+  }
+
+  header.onclick = () => {
+    body.classList.toggle('expanded');
+    header.querySelector('.ref-toggle').innerHTML =
+      body.classList.contains('expanded') ? '&#9660;' : '&#9654;';
+  };
+
+  card.appendChild(header);
+  card.appendChild(body);
+  messagesEl.appendChild(card);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
 function addImage(base64Data, mimeType, srcPath) {
@@ -585,6 +724,20 @@ async function savePlot(btn, srcPath) {
   }
 }
 
+function addTiming(entries) {
+  const total = entries.find(e => e.phase === 'total');
+  const steps = entries.filter(e => e.phase !== 'total');
+  const lines = steps.map(e =>
+    `<span class="timing-phase">${e.phase}</span> ${e.detail} <span class="timing-dur">${e.duration_s}s</span>`
+  );
+  const div = document.createElement('div');
+  div.className = 'msg timing-msg';
+  div.innerHTML = `<details><summary>⏱ ${total ? total.duration_s + 's' : ''} total</summary>`
+    + lines.join('<br>') + '</details>';
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
@@ -599,6 +752,7 @@ async function sendMessage() {
   inputEl.value = '';
   inputEl.style.height = 'auto';
   sendBtn.disabled = true;
+  cancelBtn.style.display = 'inline-block';
   loadingEl.classList.add('active');
 
   try {
@@ -614,11 +768,10 @@ async function sendMessage() {
 
     while (true) {
       const {done, value} = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, {stream: true});
+      if (!done) buffer += decoder.decode(value, {stream: true});
 
       const lines = buffer.split('\n');
-      buffer = lines.pop(); // keep incomplete line
+      buffer = done ? '' : lines.pop(); // keep incomplete line only if stream is open
 
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue;
@@ -628,21 +781,35 @@ async function sendMessage() {
             addMessage('assistant', data.content);
           } else if (data.type === 'image') {
             addImage(data.data, data.mime_type, data.path || '');
+          } else if (data.type === 'kb_reference') {
+            addKbReference(data);
+          } else if (data.type === 'timing') {
+            addTiming(data.entries);
           } else if (data.type === 'error') {
             addMessage('error', data.content);
           }
         } catch (e) {}
       }
-    }
 
-    refreshStatus();
+      if (done) break;
+    }
 
   } catch (e) {
     addMessage('error', `Request failed: ${e.message}`);
   } finally {
     sendBtn.disabled = false;
+    cancelBtn.style.display = 'none';
     loadingEl.classList.remove('active');
     inputEl.focus();
+  }
+}
+
+async function cancelRun() {
+  try {
+    await fetch('/api/cancel', {method: 'POST'});
+    addMessage('system', 'Cancel requested — waiting for current operation to stop...');
+  } catch (e) {
+    addMessage('error', `Cancel failed: ${e.message}`);
   }
 }
 

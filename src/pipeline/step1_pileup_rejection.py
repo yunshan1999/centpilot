@@ -385,7 +385,7 @@ def run_step1(config: dict, output_dir: Path) -> dict:
         "anomalous_vz_bins":   anomalous,
     }
 
-    save_step_result(events_out, metrics, output_dir, "step1")
+    save_step_result(events_out, metrics, output_dir, "step1_sigma_clip")
 
     # Save pre-pileup events for auxiliary scripts (replaces step0 output)
     np.savez_compressed(

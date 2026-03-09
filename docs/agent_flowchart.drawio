@@ -1,0 +1,313 @@
+<mxfile host="app.diagrams.net" modified="2026-03-08" agent="Claude" version="24.0.0">
+  <diagram id="agent-flow" name="Agent Architecture">
+    <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="2400" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- ============================================================ -->
+        <!-- TITLE -->
+        <!-- ============================================================ -->
+        <mxCell id="title" value="CentPilot — Centrality Agent Architecture" style="text;html=1;fontSize=24;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="20" width="800" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="STAR BES-II Au+Au Centrality Determination — Hybrid Agent + Deterministic Pipeline" style="text;html=1;fontSize=13;align=center;verticalAlign=middle;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="400" y="55" width="800" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 1: USER INTERFACE -->
+        <!-- ============================================================ -->
+        <mxCell id="sec1_label" value="User Interface" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="user" value="&lt;b&gt;User (Physicist)&lt;/b&gt;&lt;br&gt;Web browser" style="shape=actor;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="140" width="80" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="frontend" value="&lt;b&gt;Frontend&lt;/b&gt;&lt;br&gt;index.html&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Energy selector&lt;br&gt;Chat input&lt;br&gt;Plot display (inline)&lt;br&gt;KB references&lt;br&gt;Timing info&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="300" y="120" width="160" height="120" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_user_fe" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="user" target="frontend">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 2: SERVER -->
+        <!-- ============================================================ -->
+        <mxCell id="sec2_label" value="Server Layer" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="280" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="server" value="&lt;b&gt;FastAPI Server&lt;/b&gt;&lt;br&gt;server.py&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;POST /api/session&lt;br&gt;POST /api/chat → SSE stream&lt;br&gt;POST /api/cancel&lt;br&gt;GET /api/status&lt;br&gt;GET /api/plots/{step}&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="280" y="310" width="200" height="120" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_fe_srv" value="POST /api/chat&lt;br&gt;{ message }" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="frontend" target="server">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sse_resp" value="SSE stream:&lt;br&gt;text, images,&lt;br&gt;KB refs, timing" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;dashed=1;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="server" target="frontend">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 3: ORCHESTRATOR + SESSION -->
+        <!-- ============================================================ -->
+        <mxCell id="sec3_label" value="Agent Core" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="470" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="orchestrator" value="&lt;b&gt;Orchestrator&lt;/b&gt;&lt;br&gt;orchestrator.py&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Gemini 2.5-flash&lt;br&gt;Tool-calling loop (≤10 iters)&lt;br&gt;History persistence (JSON)&lt;br&gt;Context trimming (20 turns)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="280" y="510" width="200" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_srv_orch" value="run_in_executor&lt;br&gt;(thread pool)" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="server" target="orchestrator">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="session" value="&lt;b&gt;Session&lt;/b&gt;&lt;br&gt;session.py&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;energy, config&lt;br&gt;completed_steps&lt;br&gt;active_methods (step1)&lt;br&gt;step_metrics cache&lt;br&gt;cancel_flag&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="60" y="510" width="160" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_orch_sess" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="orchestrator" target="session">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sysprompt" value="&lt;b&gt;System Prompt&lt;/b&gt;&lt;br&gt;system_prompt.py&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Physics context&lt;br&gt;Decision framework per step&lt;br&gt;Data flow table&lt;br&gt;Weight chain docs&lt;br&gt;Agent notes (persistent)&lt;br&gt;BES-I reference values&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="550" y="510" width="180" height="120" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_orch_sp" value="build per session" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;dashed=1;" edge="1" parent="1" source="orchestrator" target="sysprompt">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- GEMINI LLM -->
+        <!-- ============================================================ -->
+        <mxCell id="gemini" value="&lt;b&gt;Gemini 2.5 Flash&lt;/b&gt;&lt;br&gt;(Google AI API)" style="shape=cloud;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="560" y="320" width="170" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_orch_gem" value="send_message()" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;exitX=0.5;exitY=0;exitDx=0;exitDy=0;" edge="1" parent="1" source="orchestrator" target="gemini">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_gem_orch" value="function_calls&lt;br&gt;or text response" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="gemini" target="orchestrator">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- TOOL LOOP DETAIL -->
+        <!-- ============================================================ -->
+        <mxCell id="toolloop_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#999999;dashed=1;dashPattern=5 5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="670" width="900" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="toolloop_label" value="Tool Dispatch Loop (orchestrator → tools.py)" style="text;html=1;fontSize=12;fontStyle=5;align=left;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="50" y="675" width="400" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tl1" value="LLM returns&lt;br&gt;function_call" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="60" y="710" width="120" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="tl2" value="dispatch_tool()&lt;br&gt;_TOOL_MAP[name]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="230" y="710" width="130" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="tl3" value="tool function&lt;br&gt;runs pipeline code" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="410" y="710" width="130" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="tl4" value="result: text +&lt;br&gt;plots + metrics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="590" y="710" width="130" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="tl5" value="FunctionResponse&lt;br&gt;→ back to LLM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="770" y="710" width="130" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_tl12" style="" edge="1" parent="1" source="tl1" target="tl2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_tl23" style="" edge="1" parent="1" source="tl2" target="tl3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_tl34" style="" edge="1" parent="1" source="tl3" target="tl4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_tl45" style="" edge="1" parent="1" source="tl4" target="tl5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 4: TOOLS (22 tools grouped) -->
+        <!-- ============================================================ -->
+        <mxCell id="sec4_label" value="Tools (22 total)" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tools_status" value="&lt;b&gt;Status &amp; Config&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;get_pipeline_status&lt;br&gt;get_step_metrics&lt;br&gt;list_plots / view_plot&lt;br&gt;get_config / update_config&lt;br&gt;list_available_methods&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="880" width="160" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tools_steps" value="&lt;b&gt;Step Execution&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;run_pileup (step 1)&lt;br&gt;check_lumi_dependence (step 2)&lt;br&gt;apply_lumi_correction (step 2)&lt;br&gt;run_vz_correction (step 3)&lt;br&gt;run_glauber_fit (step 4)&lt;br&gt;run_centrality (step 5)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="230" y="880" width="180" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tools_kb" value="&lt;b&gt;Knowledge Base&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;query_knowledge_base&lt;br&gt;save_to_knowledge_base&lt;br&gt;list_kb_pages&lt;br&gt;view_kb_image&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="440" y="880" width="160" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tools_util" value="&lt;b&gt;Utilities&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;update_notes&lt;br&gt;read_centrality_table&lt;br&gt;compare_with_reference&lt;br&gt;request_code_change&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="630" y="880" width="160" height="110" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 5: PIPELINE STEPS -->
+        <!-- ============================================================ -->
+        <mxCell id="sec5_label" value="Deterministic Pipeline (src/pipeline/)" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1040" width="400" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 0: Data Input -->
+        <mxCell id="step0" value="&lt;b&gt;Step 0: Data Input&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;ROOT/text file&lt;br&gt;Bad run rejection&lt;br&gt;Vertex cuts (|Vr|&amp;lt;2, |Vz|&amp;lt;145)&lt;br&gt;&lt;b&gt;HARD CUT&lt;/b&gt;: events removed&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1090" width="180" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 1: Pileup -->
+        <mxCell id="step1_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82b366;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1210" width="400" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="step1_label" value="Step 1: Pileup Rejection  —  HARD CUT" style="text;html=1;fontSize=11;fontStyle=1;align=left;fontColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="50" y="1215" width="380" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step1a" value="&lt;b&gt;sigma_clip&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Iterative σ-clipping&lt;br&gt;+ poly4 fit per Vz bin&lt;br&gt;→ step1_sigma_clip.npz&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1250" width="160" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step1b" value="&lt;b&gt;image_seg (SAM2)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;2D histogram → SAM2&lt;br&gt;mask per Vz bin&lt;br&gt;→ step1_image_seg.npz&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="260" y="1250" width="160" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step1_or" value="OR" style="text;html=1;fontSize=12;fontStyle=1;align=center;fontColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="220" y="1270" width="40" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s0_s1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="step0" target="step1_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 2: Lumi -->
+        <mxCell id="step2_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#d6b656;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1400" width="400" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="step2_label" value="Step 2: Luminosity Correction  —  preserves events" style="text;html=1;fontSize=11;fontStyle=1;align=left;fontColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="50" y="1405" width="380" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step2a" value="&lt;b&gt;check_lumi&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Profile &amp;lt;RefMult&amp;gt;&lt;br&gt;vs BBC/ZDC rate&lt;br&gt;(read-only)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1440" width="140" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step2_decide" value="&lt;b&gt;User decides&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;apply BBC?&lt;br&gt;apply ZDC?&lt;/font&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="215" y="1435" width="90" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step2b" value="&lt;b&gt;apply_lumi&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;weight_bbc, weight_zdc&lt;br&gt;→ baked into refmult_lumi&lt;br&gt;→ step2.npz&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1440" width="110" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s2a_dec" style="" edge="1" parent="1" source="step2a" target="step2_decide"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_dec_s2b" style="" edge="1" parent="1" source="step2_decide" target="step2b"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e_s1_s2" value="active step1 output" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="step1_box" target="step2_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 3: Vz -->
+        <mxCell id="step3" value="&lt;b&gt;Step 3: Vz Correction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Sub-step 1: h(Vz) fit → scale factor → refmult_corr&lt;br&gt;  (weight_vz1 baked in via stochastic rounding)&lt;br&gt;Sub-step 2: bin-by-bin ratio reweight&lt;br&gt;  (weight_vz2 = pure event weight)&lt;br&gt;→ step3.npz&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1580" width="300" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s2_s3" value="step2.npz" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="step2_box" target="step3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 4: Glauber -->
+        <mxCell id="step4_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9673a6;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1720" width="400" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="step4_label" value="Step 4: Glauber MC Fitting  —  preserves events" style="text;html=1;fontSize=11;fontStyle=1;align=left;fontColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="1725" width="380" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step4a" value="&lt;b&gt;grid_search&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;10⁴ parameter grid&lt;br&gt;minimize χ²/ndf&lt;br&gt;fast, no uncertainties&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1760" width="155" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step4b" value="&lt;b&gt;mcmc (emcee)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;64 walkers × 4000 steps&lt;br&gt;posterior distributions&lt;br&gt;proper uncertainties&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1760" width="155" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step4_or" value="OR" style="text;html=1;fontSize=12;fontStyle=1;align=center;fontColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="215" y="1780" width="50" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="step4_out" value="&lt;font style=&quot;font-size:9px&quot;&gt;→ glauber_table.npz + best_fit_params.yaml&lt;br&gt;Params: npp, k, x, eff&lt;/font&gt;" style="text;html=1;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1830" width="350" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s3_s4" value="step3.npz" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="step3" target="step4_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- STEP 5: Centrality -->
+        <mxCell id="step5" value="&lt;b&gt;Step 5: Centrality Definition&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;0–20%: integrate data directly&lt;br&gt;20–80%: integrate Glauber MC&lt;br&gt;Trigger efficiency fit: MC/data ratio&lt;br&gt;→ centrality_table.yaml&lt;br&gt;→ event_weight_table.npz&lt;br&gt;&lt;b&gt;weight_total = weight_vz2 × weight_trigger&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1910" width="300" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s4_s5" value="step3.npz +&lt;br&gt;step4 outputs" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;" edge="1" parent="1" source="step4_box" target="step5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Final output -->
+        <mxCell id="final" value="&lt;b&gt;Final Output&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Centrality bin boundaries (RefMult cuts)&lt;br&gt;Npart, Ncoll per centrality bin&lt;br&gt;Per-event: refmult_corr + weight_total&lt;br&gt;Systematic uncertainties&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="110" y="2060" width="240" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s5_final" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="step5" target="final">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- SECTION 6: DATA STORES (right side) -->
+        <!-- ============================================================ -->
+        <mxCell id="sec6_label" value="Data &amp; Storage" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1040" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="disk_output" value="&lt;b&gt;output/{energy}/&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;step1/ (sigma_clip.npz, image_seg.npz, plots/)&lt;br&gt;step2/ (step2.npz, plots/)&lt;br&gt;step3/ (step3.npz, h_fits*.yaml, plots/)&lt;br&gt;step4/ (glauber_table.npz, plots/)&lt;br&gt;step5/ (step5.npz, centrality_table.yaml, plots/)&lt;br&gt;conversation_history.json&lt;br&gt;agent_notes.md&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1080" width="270" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="kb_store" value="&lt;b&gt;Knowledge Base&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;ChromaDB (local)&lt;br&gt;990 chunks from 48 PDFs&lt;br&gt;sentence-transformers embeddings&lt;br&gt;Two-stage retrieval + reranking&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1270" width="230" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="config_store" value="&lt;b&gt;Config&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:9px&quot;&gt;configs/base_config.yaml&lt;br&gt;Per-energy overrides&lt;br&gt;Pileup, Vz, Glauber params&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1420" width="200" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- WEIGHT CHAIN (bottom right) -->
+        <!-- ============================================================ -->
+        <mxCell id="sec7_label" value="Weight Chain" style="text;html=1;fontSize=14;fontStyle=5;align=left;fontColor=#1a73e8;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1570" width="200" height="25" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="weight_chain" value="&lt;font style=&quot;font-size:10px&quot;&gt;&lt;b&gt;RefMult-scaling (baked in):&lt;/b&gt;&lt;br&gt;weight_bbc (step 2) → refmult_lumi&lt;br&gt;weight_zdc (step 2) → refmult_lumi&lt;br&gt;weight_vz1 (step 3) → refmult_corr&lt;br&gt;&lt;br&gt;&lt;b&gt;Pure event weights:&lt;/b&gt;&lt;br&gt;weight_vz2 (step 3)&lt;br&gt;weight_trigger (step 5)&lt;br&gt;&lt;br&gt;&lt;b&gt;weight_total = weight_vz2 × weight_trigger&lt;/b&gt;&lt;br&gt;(only pure event weights, no double-counting)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1600" width="280" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================================ -->
+        <!-- HUMAN-IN-THE-LOOP annotation -->
+        <!-- ============================================================ -->
+        <mxCell id="hitl" value="&lt;font style=&quot;font-size:10px&quot;&gt;&lt;b&gt;Human-in-the-Loop&lt;/b&gt;&lt;br&gt;Agent asks → shows data → presents options&lt;br&gt;User confirms → agent executes&lt;br&gt;Never auto-approves fits or cuts&lt;/font&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=15;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1830" width="260" height="80" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

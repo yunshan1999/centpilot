@@ -17,6 +17,50 @@ import yaml
 from .session import Session, STEP_ORDER, STEP_DESCRIPTIONS
 
 
+def _find_sam2_checkpoint() -> str | None:
+    """Auto-detect SAM2 checkpoint in project checkpoints/ directory."""
+    ckpt_dir = Path(__file__).resolve().parent.parent.parent / "checkpoints"
+    if ckpt_dir.is_dir():
+        for p in sorted(ckpt_dir.glob("sam2*.pt")):
+            return str(p)
+    return None
+
+
+def _collect_plot_images(
+    plot_dir: Path,
+    output_dir: Path,
+    only: list[str] | None = None,
+    prefix: str | None = None,
+    exclude_prefix: str | None = None,
+) -> list[dict]:
+    """Read PNGs from plot_dir and return as base64 image dicts.
+
+    Parameters
+    ----------
+    only           : whitelist of relative paths (to output_dir); only these are returned.
+    prefix         : if set (and *only* is None), only files whose name starts with this.
+    exclude_prefix : if set, exclude files whose name starts with this.
+    """
+    result = []
+    if not plot_dir.exists():
+        return result
+    only_set = set(only) if only else None
+    for p in sorted(plot_dir.glob("*.png")):
+        try:
+            rel = str(p.relative_to(output_dir))
+        except ValueError:
+            rel = str(p)
+        if only_set is not None and rel not in only_set:
+            continue
+        if only_set is None and prefix and not p.name.startswith(prefix):
+            continue
+        if exclude_prefix and p.name.startswith(exclude_prefix):
+            continue
+        data = base64.b64encode(p.read_bytes()).decode()
+        result.append({"mime_type": "image/png", "data": data, "path": rel})
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Method registry — single source of truth for what's available
 # ---------------------------------------------------------------------------
@@ -37,9 +81,8 @@ METHOD_REGISTRY = {
             "name": "image_seg",
             "status": "available",
             "description": (
-                "Image segmentation of the 2D RefMult vs TOFMatch histogram. "
-                "Two backends: 'claude' (Claude vision model identifies the pileup band) "
-                "or 'sam2' (Meta SAM2 model; requires sam2 checkpoint). "
+                "Image segmentation of the 2D RefMult vs TOFMatch histogram "
+                "using SAM2 (Meta SAM2 model; requires sam2 checkpoint). "
                 "More flexible for unusual/non-Gaussian pileup distributions. "
                 "Output saved to step1/image/."
             ),
@@ -115,6 +158,22 @@ METHOD_REGISTRY = {
 
 
 # ---------------------------------------------------------------------------
+# Step1 loader — resolves active method's npz file
+# ---------------------------------------------------------------------------
+
+def _load_step1_events(session: Session) -> dict:
+    """Load step1 event arrays from the active method's npz file."""
+    from src.io.result_writer import load_step_arrays
+    step1_dir = session.output_dir / "step1"
+    npz_stem = session.step1_npz_name().replace(".npz", "")
+    try:
+        return load_step_arrays(step1_dir, npz_stem)
+    except FileNotFoundError:
+        # Legacy fallback: try plain step1.npz
+        return load_step_arrays(step1_dir, "step1")
+
+
+# ---------------------------------------------------------------------------
 # Tool implementations
 # ---------------------------------------------------------------------------
 
@@ -167,12 +226,19 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             config["pileup"]["vz_bin_edges"] = list(args["vz_bin_edges"])
         if args.get("tof_fit_ranges") is not None:
             raw = args["tof_fit_ranges"]
-            # Broadcast: if user passes a single [lo, hi] pair, expand to one per Vz bin
             vz_edges = config["pileup"]["vz_bin_edges"]
             n_bins = len(vz_edges) - 1
+            # Normalize to [[lo,hi], ...] — handle all input shapes:
+            #   [lo, hi]                        → broadcast to all bins
+            #   [[lo1,hi1],[lo2,hi2],...]       → already correct
+            #   [lo1,hi1,lo2,hi2,...]           → re-pair from flat list
             if raw and not isinstance(raw[0], (list, tuple)):
-                # flat [lo, hi] → [[lo, hi], [lo, hi], ...]
-                raw = [list(raw)] * n_bins
+                if len(raw) == 2:
+                    raw = [list(raw)] * n_bins
+                elif len(raw) == 2 * n_bins:
+                    raw = [raw[j:j+2] for j in range(0, len(raw), 2)]
+                else:
+                    raw = [list(raw)] * n_bins  # best-effort broadcast
             config["pileup"]["tof_fit_ranges"] = [list(r) for r in raw]
 
     plot_dir = output_dir / "step1" / "plots"
@@ -207,7 +273,7 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             gc.collect()
 
         elif method == "image_seg":
-            backend = args.get("backend", "claude")
+            backend = args.get("backend", "sam2")
             from src.io.data_loader import load_event_data
             from src.pipeline.step1_pileup_rejection import _load_bad_runs, _mask_bad_runs, _mask_vertex
             from src.pipeline.step1_pileup_image import run_step1_image
@@ -230,9 +296,11 @@ def tool_run_pileup(args: dict, session: Session) -> str:
             events_pre = {k: v[mask] for k, v in events_raw.items()}
             del events_raw; gc.collect()
 
-            sam2_color = args.get("sam2_contour_color", "lime")
+            sam2_color = args.get("sam2_contour_color", "red")
+            sam2_thresh = args.get("sam2_mask_threshold", 0.0)
             sam2_ckpt = (args.get("sam2_checkpoint")
-                         or config.get("pileup", {}).get("sam2_checkpoint"))
+                         or config.get("pileup", {}).get("sam2_checkpoint")
+                         or _find_sam2_checkpoint())
             if backend == "sam2" and not sam2_ckpt:
                 del events_pre; gc.collect()
                 return (
@@ -244,26 +312,73 @@ def tool_run_pileup(args: dict, session: Session) -> str:
                     "Or set it once in the config: update_config('pileup.sam2_checkpoint', '/absolute/path/...')"
                 )
             result = run_step1_image(events_pre, config,
-                                     output_dir / "step1" / "image",
+                                     output_dir / "step1",
                                      backend=backend,
                                      sam2_checkpoint=sam2_ckpt,
-                                     sam2_contour_color=sam2_color)
+                                     sam2_contour_color=sam2_color,
+                                     sam2_mask_threshold=sam2_thresh,
+                                     render_dir=plot_dir)
+
+            # Generate summary plots (multi-panel 2D + 1D before/after)
+            try:
+                from src.qa.plots import plot_step1_image_seg
+                vz_edges = config.get("pileup", {}).get(
+                    "vz_bin_edges", [-145, -87, -29, 29, 87, 145])
+                generated = plot_step1_image_seg(
+                    events_pre, result["keep_mask"], vz_edges,
+                    result["sam2_masks"], result["cut_params"],
+                    plot_dir, contour_color=sam2_color,
+                )
+                new_plots = [str(p.relative_to(output_dir)) for p in (generated or [])]
+            except Exception as pe:
+                plot_warnings.append(f"Summary plot generation warning: {pe}")
+
             del events_pre, result
             gc.collect()
 
         else:
             return f"Unknown pileup method '{method}'. Available: sigma_clip, image_seg"
 
+        session.active_methods["step1"] = method
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step1")
         lines = [f"Pileup rejection ({method}) complete.", _format_metrics(metrics)]
-        if new_plots:
-            lines.append("\nNew QA plots (use view_plot to inspect):")
-            for p in new_plots:
-                lines.append(f"  {p}")
         if plot_warnings:
             lines.extend(plot_warnings)
-        return "\n".join(lines)
+
+        # Add plot descriptions so agent knows what each plot shows
+        lines.append("\nGenerated plots:")
+        if method == "sigma_clip":
+            lines.append(
+                "- step1_2d_pileup.png: 2D RefMult vs TOFMatch per Vz bin with "
+                "polynomial cut boundaries (red lines). Method: sigma_clip."
+            )
+            lines.append(
+                "- step1_refmult_1d.png: 1D RefMult before (black) and after "
+                "(red) pileup cut. Method: sigma_clip."
+            )
+        elif method == "image_seg":
+            lines.append(
+                "- sam2_2d_pileup.png: multi-panel 2D RefMult vs TOFMatch "
+                "with SAM2 contour per Vz bin. Method: image_seg."
+            )
+            lines.append(
+                "- sam2_refmult_1d.png: 1D RefMult before (black) and after "
+                "(red) pileup cut. Method: image_seg."
+            )
+            lines.append(
+                "(sam2_overlay_Vz*.png and sam2_input_Vz*.png per-bin images "
+                "saved for debugging but not shown.)"
+            )
+
+        text = "\n".join(lines)
+
+        # Return only the summary plots that were just generated
+        plot_images = _collect_plot_images(plot_dir, output_dir,
+                                          only=new_plots if new_plots else None)
+        if plot_images:
+            return {"text": text, "images": plot_images}
+        return text
 
     except Exception as e:
         return f"Error running pileup ({method}): {e}\n{traceback.format_exc()}"
@@ -280,14 +395,21 @@ def tool_check_lumi_dependence(args: dict, session: Session) -> str:
         return "Error: step1 (pileup rejection) must be complete first."
 
     try:
-        events = load_step_arrays(session.output_dir / "step1", "step1")
+        events = _load_step1_events(session)
         refmult = events["refmult"]
         cfg = session.config.get("lumi_correction", {})
         refmult_cut = cfg.get("refmult_cut", 20)
-        plot_dir = session.output_dir / "lumi_check" / "plots"
+        min_rate = cfg.get("min_rate", 0)
+        pct_range = cfg.get("rate_percentile_range", [1, 99])
+        pct_lo, pct_hi = float(pct_range[0]), float(pct_range[1])
+        plot_xlim = cfg.get("plot_xlim", None)
+        plot_ylim = cfg.get("plot_ylim", None)
+        plot_dir = session.output_dir / "step2" / "plots"
         ensure_dir(plot_dir)
 
         lines = [f"<RefMult> vs rate profiles ({len(refmult):,} events)\n"]
+        if min_rate > 0:
+            lines.append(f"(filtering out events with rate <= {min_rate})\n")
 
         for rate_key, label, n_bins, prefix in [
             ("bbc_rate", "BBC", cfg.get("bbc_n_bins", 100), "bbc"),
@@ -298,11 +420,32 @@ def tool_check_lumi_dependence(args: dict, session: Session) -> str:
                 lines.append(f"{label}: not available in data (branch absent or all-zero)")
                 continue
 
-            # Profile without cut
-            centers, mean_nc, stderr_nc, _ = _rate_profile(rate, refmult, n_bins)
+            # Per-rate xlim/ylim override, falling back to shared plot_xlim/plot_ylim
+            rate_xlim = cfg.get(f"{prefix}_plot_xlim", plot_xlim)
+            rate_ylim = cfg.get(f"{prefix}_plot_ylim", plot_ylim)
+
+            # Filter out events with rate <= min_rate (e.g. ZDC rate == 0)
+            if min_rate > 0:
+                rate_mask = rate > min_rate
+                rate_f = rate[rate_mask]
+                refmult_f = refmult[rate_mask]
+                lines.append(f"{label}: {rate_mask.sum():,}/{len(rate):,} events with rate > {min_rate}")
+            else:
+                rate_f = rate
+                refmult_f = refmult
+
+            # When explicit xlim is set, use it as the data binning range
+            # so data fills the visible plot area
+            data_range = rate_xlim if rate_xlim else None
+
+            # Profile without RefMult cut
+            centers, mean_nc, stderr_nc, _ = _rate_profile(
+                rate_f, refmult_f, n_bins, pct_lo=pct_lo, pct_hi=pct_hi,
+                abs_range=data_range)
             # Profile with RefMult cut
             centers, mean_c, stderr_c, _ = _rate_profile(
-                rate, refmult, n_bins, refmult_cut=refmult_cut
+                rate_f, refmult_f, n_bins, refmult_cut=refmult_cut,
+                pct_lo=pct_lo, pct_hi=pct_hi, abs_range=data_range,
             )
             fit = _fit_linear(centers, mean_c, stderr_c)
             variation = abs(fit["a"]) * (
@@ -310,7 +453,8 @@ def tool_check_lumi_dependence(args: dict, session: Session) -> str:
             ) if fit["success"] else 0.0
 
             _plot_profile(centers, mean_nc, stderr_nc, mean_c, stderr_c,
-                          fit, label, refmult_cut, plot_dir, prefix)
+                          fit, label, refmult_cut, plot_dir, prefix,
+                          xlim=rate_xlim, ylim=rate_ylim)
 
             sig = abs(fit["a"]) / fit["a_err"] if fit.get("a_err", 0) > 0 else 0
             verdict = ("SIGNIFICANT — correction likely needed"
@@ -326,17 +470,16 @@ def tool_check_lumi_dependence(args: dict, session: Session) -> str:
         del events
         gc.collect()
 
-        plots = sorted(plot_dir.rglob("*.png"))
-        if plots:
-            lines.append("\nPlots saved (use list_plots or view_plot to inspect):")
-            for p in plots:
-                lines.append(f"  lumi_check/plots/{p.name}")
-
         lines.append(
             "\nDecision: based on the above, tell me whether to apply "
             "BBC correction, ZDC correction, both, or neither."
         )
-        return "\n".join(lines)
+        text = "\n".join(lines)
+
+        plot_images = _collect_plot_images(plot_dir, session.output_dir)
+        if plot_images:
+            return {"text": text, "images": plot_images}
+        return text
 
     except Exception as e:
         return f"Error checking lumi dependence: {e}\n{traceback.format_exc()}"
@@ -353,7 +496,7 @@ def tool_apply_lumi_correction(args: dict, session: Session) -> str:
         from src.io.result_writer import load_step_arrays
         from src.pipeline.step2_lumi_correction import run_step2
 
-        events = load_step_arrays(session.output_dir / "step1", "step1")
+        events = _load_step1_events(session)
 
         # If user says don't apply a rate, hide it from events
         if not apply_bbc:
@@ -367,6 +510,7 @@ def tool_apply_lumi_correction(args: dict, session: Session) -> str:
         lumi_cfg["variation_threshold"] = 0.0  # always apply if rate present
         config["lumi_correction"] = lumi_cfg
         config.setdefault("agent", {})["non_interactive"] = True
+        config["agent"]["cancel_flag"] = session.cancel_flag
 
         result = run_step2(events, config, session.output_dir / "step2")
         del events, result
@@ -410,7 +554,13 @@ def tool_run_vz_correction(args: dict, session: Session) -> str:
         gc.collect()
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step3")
-        return f"Vz correction complete.\n{_format_metrics(metrics)}"
+        text = f"Vz correction complete.\n{_format_metrics(metrics)}"
+
+        plot_dir = session.output_dir / "step3" / "plots"
+        plot_images = _collect_plot_images(plot_dir, session.output_dir)
+        if plot_images:
+            return {"text": text, "images": plot_images}
+        return text
 
     except Exception as e:
         return f"Error in Vz correction: {e}\n{traceback.format_exc()}"
@@ -422,13 +572,18 @@ def tool_run_glauber_fit(args: dict, session: Session) -> str:
 
     method = args.get("method", "grid_search")
     fit_range = args.get("fit_range")
+    plot_range = args.get("plot_range")
 
     # Build config with overrides
     config = {**session.config}
     config["glauber"] = dict(config["glauber"])
     config["glauber"]["method"] = method
+    config.setdefault("agent", {})["non_interactive"] = True
+    config["agent"]["cancel_flag"] = session.cancel_flag
     if fit_range:
         config["glauber"]["nbd_fit_range"] = fit_range
+    if plot_range:
+        config["glauber"]["plot_range"] = plot_range
 
     # Method-specific overrides
     if method == "grid_search":
@@ -439,6 +594,8 @@ def tool_run_glauber_fit(args: dict, session: Session) -> str:
                 gs[k] = args[key]
         if args.get("n_grid"):
             gs["n_grid"] = args["n_grid"]
+        if args.get("n_refine") is not None:
+            gs["n_refine"] = args["n_refine"]
         config["glauber"]["grid_search"] = gs
 
     elif method == "mcmc":
@@ -468,10 +625,13 @@ def tool_run_glauber_fit(args: dict, session: Session) -> str:
             from src.qa.plots import (plot_step4_fit, plot_step4_corner,
                                       plot_step4_walker_traces)
             p = plot_step4_fit(
-                result["data_counts"], result["model_counts"],
-                result["bin_centers"], result["best_params"],
+                result.get("display_counts", result["data_counts"]),
+                result.get("display_model", result["model_counts"]),
+                result.get("display_centers", result["bin_centers"]),
+                result["best_params"],
                 result["metrics"]["chi2_ndf"],
                 plot_dir4,
+                fit_range=result.get("fit_range"),
             )
             if p:
                 new_plots4 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
@@ -492,14 +652,20 @@ def tool_run_glauber_fit(args: dict, session: Session) -> str:
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step4")
         lines = [f"Glauber fit ({method}) complete.", _format_metrics(metrics)]
-        if new_plots4:
-            lines.append("\nNew QA plots (use view_plot to inspect):")
-            for p in new_plots4:
-                lines.append(f"  {p}")
         lines.extend(plot_warn4)
-        return "\n".join(lines)
+        if new_plots4:
+            lines.append(f"\nGenerated plots: {', '.join(Path(p).name for p in new_plots4)}")
+        text = "\n".join(lines)
+
+        plot_images = _collect_plot_images(plot_dir4, session.output_dir,
+                                           only=new_plots4 if new_plots4 else None)
+        if plot_images:
+            return {"text": text, "images": plot_images}
+        return text
 
     except Exception as e:
+        if "Cancelled by user" in str(e):
+            return "Glauber fit cancelled by user."
         return f"Error in Glauber fit: {e}\n{traceback.format_exc()}"
 
 
@@ -529,31 +695,63 @@ def tool_run_centrality(args: dict, session: Session) -> str:
         new_plots5 = []
         plot_warn5 = []
         try:
-            from src.pipeline.step5_centrality import generate_mc_refmult
             from src.qa.plots import plot_step5_centrality, plot_step5_trigger_eff
-            rm_mc, _, _ = generate_mc_refmult(glauber_table, best_params)
             rm_data = events.get("refmult_corr", events["refmult"])
             plot_dir5 = session.output_dir / "step5" / "plots"
-            p = plot_step5_centrality(rm_data, rm_mc, result["centrality_table"], plot_dir5)
+            shared_xlim = [0, int(np.max(rm_data)) + 10]
+            glauber_fit_range = config.get("glauber", {}).get("fit_range", [30, 500])
+            p = plot_step5_centrality(
+                rm_data, result["mc_counts"], result["mc_centers"],
+                result["centrality_table"], plot_dir5, xlim=shared_xlim,
+                fit_range=glauber_fit_range
+            )
             if p:
                 new_plots5 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
-            p = plot_step5_trigger_eff(result["trigger_eff"], plot_dir5)
+            p = plot_step5_trigger_eff(result["trigger_eff"], plot_dir5, xlim=shared_xlim)
             if p:
                 new_plots5 += [str(x.relative_to(session.output_dir)) for x in (p if isinstance(p, list) else [p])]
         except Exception as pe:
             plot_warn5.append(f"Plot generation warning: {pe}")
 
+        cent_table = result["centrality_table"]
+
         del events, glauber_table, best_params, result
         gc.collect()
         session.refresh_completed_steps()
         metrics = session.get_step_metrics("step5")
-        lines = [f"Centrality definition complete.", _format_metrics(metrics)]
-        if new_plots5:
-            lines.append("\nNew QA plots (use view_plot to inspect):")
-            for p in new_plots5:
-                lines.append(f"  {p}")
+        lines = ["Centrality definition complete.\n"]
+        # Formatted table
+        lines.append(f"{'Cent':>8}  {'RefMult':>10}  {'Data%':>6}  {'Cum%':>6}  {'Src':>4}  {'Npart':>8}  {'Ncoll':>8}")
+        lines.append("-" * 65)
+        cum_pct = 0.0
+        for r in cent_table:
+            cum_pct += r["data_fraction_pct"]
+            lines.append(
+                f"{r['centrality']:>8}  "
+                f"{r['refmult_low']:>3}-{r['refmult_high']:<4}   "
+                f"{r['data_fraction_pct']:>5.1f}  "
+                f"{cum_pct:>5.1f}%  "
+                f"{r['source']:>4}  "
+                f"{r['npart_mean']:>7.1f}  "
+                f"{r['ncoll_mean']:>7.1f}"
+            )
+        lines.append("")
+        # Key metrics
+        lines.append(f"Npart(0-5%) = {metrics.get('npart_0_5pct', 'N/A')}")
+        lines.append(f"Ncoll(0-5%) = {metrics.get('ncoll_0_5pct', 'N/A')}")
+        lines.append(f"Trigger eff fit: {'OK' if metrics.get('trigger_eff_fit_success') else 'FAILED'}")
+        if metrics.get('trigger_eff_chi2_ndf'):
+            lines.append(f"Trigger eff chi2/ndf = {metrics['trigger_eff_chi2_ndf']:.2f}")
         lines.extend(plot_warn5)
-        return "\n".join(lines)
+        if new_plots5:
+            lines.append(f"\nGenerated plots: {', '.join(Path(p).name for p in new_plots5)}")
+        text = "\n".join(lines)
+
+        plot_images = _collect_plot_images(plot_dir5, session.output_dir,
+                                           only=new_plots5 if new_plots5 else None)
+        if plot_images:
+            return {"text": text, "images": plot_images}
+        return text
 
     except Exception as e:
         return f"Error in centrality definition: {e}\n{traceback.format_exc()}"
@@ -571,10 +769,7 @@ def tool_get_step_metrics(args: dict, session: Session) -> str:
 
 def tool_list_plots(args: dict, session: Session) -> str:
     step = args.get("step")
-    # Also check lumi_check directory
-    if step == "lumi_check":
-        plot_dir = session.output_dir / "lumi_check" / "plots"
-    elif step:
+    if step:
         plot_dir = session.output_dir / step / "plots"
     else:
         plot_dir = session.output_dir
@@ -772,18 +967,172 @@ def tool_update_notes(args: dict, session: Session) -> str:
     return f"Notes saved to {session.notes_path} ({len(content)} chars)."
 
 
+def tool_query_knowledge_base(args: dict, session: Session):
+    """Search the KB for prior analysis slides and user notes."""
+    try:
+        from kb.query import query_kb, format_results_for_display
+    except ImportError:
+        return "KB not available (kb package not installed or not embedded yet)."
+
+    query = args.get("query", "")
+    if not query:
+        return "Error: query is required."
+
+    energy = args.get("energy") or session.energy
+    include_general = args.get("include_general", False)
+    include_other_energies = args.get("include_other_energies", False)
+
+    results = query_kb(
+        query, energy=energy,
+        include_general=include_general,
+        include_other_energies=include_other_energies,
+        top_k=2,
+    )
+
+    # If no results with energy filter, auto-retry with broader scope
+    if not results and not include_other_energies:
+        results = query_kb(
+            query, energy=energy,
+            include_general=True,
+            include_other_energies=True,
+            top_k=2,
+        )
+
+    # If still no results, try without distance threshold and flag as weak matches
+    weak_match = False
+    if not results:
+        results = query_kb(
+            query, energy=None,
+            include_general=True,
+            include_other_energies=True,
+            top_k=2,
+            max_distance=None,
+        )
+        weak_match = bool(results)
+
+    if not results:
+        return {"text": "No relevant results found in KB.", "kb_references": []}
+
+    formatted = format_results_for_display(results)
+
+    # Build text summary for the agent
+    if weak_match:
+        lines = [f"No strong matches. Found {len(formatted)} weak matches (showing anyway):"]
+    else:
+        lines = [f"Found {len(formatted)} KB results (slide images are auto-displayed in the user's chat):"]
+    for i, r in enumerate(formatted):
+        lines.append(f"\n[{i + 1}] {r['source_label']} (score={r['score']:.3f})")
+        lines.append(r["text_preview"])
+    lines.append("\nNote: Slide images are automatically shown to the user as collapsible reference cards. "
+                 "Do NOT use view_plot for KB images. "
+                 "To show a specific page inline, use view_kb_image(path='kb/images/{stem}_p{N}.png'). "
+                 "To browse ALL pages of a document, use list_kb_pages(pdf_stem='...').")
+
+    return {
+        "text": "\n".join(lines),
+        "kb_references": formatted,
+    }
+
+
+def tool_view_kb_image(args: dict, session: Session):
+    """View a KB slide image inline (same format as view_plot)."""
+    image_path = args.get("path", "")
+    if not image_path:
+        return "Error: path is required."
+
+    p = Path(image_path)
+    if not p.exists():
+        # Try under kb/images/
+        p = Path("kb/images") / Path(image_path).name
+    if not p.exists():
+        return f"Error: KB image not found: {image_path}"
+
+    import base64
+    data = base64.b64encode(p.read_bytes()).decode()
+    return {"data": data, "mime_type": "image/png", "path": str(p)}
+
+
+def tool_list_kb_pages(args: dict, session: Session) -> str:
+    """List all pages of a KB document, with extracted text snippets."""
+    pdf_stem = args.get("pdf_stem", "")
+    if not pdf_stem:
+        return "Error: pdf_stem is required."
+
+    # Try to find the extracted JSON
+    extracted_path = Path("kb/extracted") / f"{pdf_stem}.json"
+    if not extracted_path.exists():
+        # Try fuzzy match
+        candidates = list(Path("kb/extracted").glob(f"*{pdf_stem}*"))
+        if candidates:
+            extracted_path = candidates[0]
+            pdf_stem = extracted_path.stem
+        else:
+            return f"Error: no extracted data for '{pdf_stem}'. Use query_knowledge_base to find PDFs first."
+
+    with open(extracted_path) as f:
+        chunks = json.load(f)
+
+    page_chunks = [c for c in chunks if c.get("granularity") == "page"]
+    doc_chunk = next((c for c in chunks if c.get("granularity") == "document"), None)
+
+    lines = [f"Document: {page_chunks[0]['pdf'] if page_chunks else pdf_stem}",
+             f"Total pages: {len(page_chunks)}",
+             ""]
+
+    if doc_chunk:
+        lines.append(f"Summary: {doc_chunk['text'][:200]}...")
+        lines.append("")
+
+    lines.append("Pages:")
+    for c in page_chunks:
+        snippet = c["text"][:80].replace("\n", " ") if c.get("text") else "(no text)"
+        step_tag = f" [{c['step']}]" if c.get("step") else ""
+        lines.append(f"  p{c['page']}{step_tag}: {snippet}...")
+        lines.append(f"    image: kb/images/{pdf_stem}_p{c['page']}.png")
+
+    lines.append(f"\nTo view any page: use view_kb_image with path 'kb/images/{pdf_stem}_p{{N}}.png'")
+    return "\n".join(lines)
+
+
+def tool_save_to_knowledge_base(args: dict, session: Session) -> str:
+    """Save a user note to the KB."""
+    try:
+        from kb.embed import add_user_chunk
+    except ImportError:
+        return "KB not available (kb package not installed or not embedded yet)."
+
+    text = args.get("text", "").strip()
+    if not text:
+        return "Error: text is required."
+
+    tags = args.get("tags", [])
+    if isinstance(tags, str):
+        tags = [tags]
+
+    try:
+        chunk_id = add_user_chunk(
+            text, tags=tags, energy=session.energy,
+        )
+        return f"Saved to KB as {chunk_id}."
+    except Exception as e:
+        return f"Error saving to KB: {e}"
+
+
 def tool_request_code_change(args: dict, session: Session) -> str:
-    from .programmer import Programmer
+    from .coder_pipeline import run_coder_pipeline
     description = args["description"]
     context_files = args.get("context_files", [])
     if isinstance(context_files, str):
         context_files = [context_files]
-    programmer = Programmer()
     try:
-        result = programmer.propose_change(description, context_files)
+        result = run_coder_pipeline(
+            description=description,
+            context_files=context_files,
+            session=session,
+        )
         return json.dumps(result, indent=2)
     except Exception as e:
-        return f"Programmer agent error: {e}"
+        return f"Coder pipeline error: {e}"
 
 
 # ---------------------------------------------------------------------------
@@ -838,15 +1187,21 @@ TOOL_DECLARATIONS = [
         "name": "run_pileup",
         "description": (
             "Run pileup rejection (step 1) with a chosen method. "
+            "HARD CUT: rejected events are removed from arrays entirely (not recoverable). "
+            "Steps 2–5 all operate on the surviving events only. "
             "All pileup parameters are passed directly here — do NOT use update_config for pileup. "
             "Available methods: 'sigma_clip' (default) or 'image_seg'. "
-            "For image_seg, specify backend='claude' or backend='sam2'. "
-            "For image_seg, the only relevant parameters are 'backend' and 'sam2_contour_color' — "
-            "do NOT pass sigma_clip parameters (nsigma_upper, nsigma_lower, poly_degree, "
-            "tof_fit_ranges, vz_bin_edges) when using image_seg; they are ignored. "
+            "For image_seg, uses SAM2 backend (requires sam2 checkpoint). "
+            "BEFORE running either method: show the user the current Vz bin edges "
+            "(default [-145,-87,-29,29,87,145]) and ask if they want to change them. "
+            "Both methods use the same vz_bin_edges parameter. "
+            "For sigma_clip only: nsigma_upper, nsigma_lower, poly_degree, tof_fit_ranges. "
+            "For image_seg only: sam2_contour_color, sam2_checkpoint, sam2_mask_threshold "
+            "(default 0.0; lower = looser boundary keeping more events, higher = tighter). "
             "IMPORTANT for sigma_clip tof_fit_ranges: pass a flat [min,max] pair to apply "
             "the same range to all Vz bins (broadcast automatically). "
-            "Example: tof_fit_ranges=[0,300] → applied to all Vz bins."
+            "Example: tof_fit_ranges=[0,300] → applied to all Vz bins. "
+            "Plot axis ranges: set pileup.plot_xlim and pileup.plot_ylim via update_config."
         ),
         "parameters": {
             "type": "object",
@@ -858,15 +1213,18 @@ TOOL_DECLARATIONS = [
                 },
                 "backend": {
                     "type": "string",
-                    "description": "For image_seg only: 'claude' or 'sam2'.",
-                    "enum": ["claude", "sam2"],
+                    "description": "For image_seg only: 'sam2' (default).",
+                    "enum": ["sam2"],
                 },
                 "sam2_checkpoint": {
                     "type": "string",
                     "description": (
                         "For image_seg + sam2 backend only: absolute path to the SAM2 "
-                        "model checkpoint file (e.g. '/path/to/sam2_hiera_t.pt'). "
-                        "Falls back to pileup.sam2_checkpoint in config if not provided."
+                        "model checkpoint file. Default: checkpoints/sam2_hiera_tiny.pt "
+                        "in the project root. Falls back to pileup.sam2_checkpoint in config. "
+                        "If not set anywhere, the tool will return an error with instructions. "
+                        "Do NOT ask the user for this path — just call the tool and let it "
+                        "use the default or report the error."
                     ),
                 },
                 "sam2_contour_color": {
@@ -874,7 +1232,7 @@ TOOL_DECLARATIONS = [
                     "description": (
                         "For image_seg + sam2 backend only: color of the contour line "
                         "drawn on the QA overlay plot. Any matplotlib color name or hex "
-                        "code (e.g. 'lime', 'red', 'cyan', '#FF4500'). Default: 'lime'."
+                        "code (e.g. 'red', 'cyan', 'lime', '#FF4500'). Default: 'red'."
                     ),
                 },
                 "tof_fit_ranges": {
@@ -891,7 +1249,8 @@ TOOL_DECLARATIONS = [
                     "type": "array",
                     "items": {"type": "number"},
                     "description": (
-                        "[sigma_clip only] Vz bin boundaries in cm. N+1 values for N bins. "
+                        "Vz bin boundaries in cm. N+1 values for N bins. "
+                        "Used by both sigma_clip and image_seg. "
                         "Default: [-145,-87,-29,29,87,145] (5 bins). "
                         "Example: [-145,-86,-26,26,86,145]."
                     ),
@@ -911,6 +1270,15 @@ TOOL_DECLARATIONS = [
                         "(default 4). Typical range 2–6."
                     ),
                 },
+                "sam2_mask_threshold": {
+                    "type": "number",
+                    "description": (
+                        "[image_seg only] SAM2 mask binarization threshold (default 0.0). "
+                        "Lower values (e.g. -1.0) make the mask larger (looser boundary, keeps more events). "
+                        "Higher values (e.g. 1.0) make the mask smaller (tighter boundary, cuts more events). "
+                        "Start at 0.0; adjust if the contour is too tight or too loose on the overlay plot."
+                    ),
+                },
             },
             "required": ["method"],
         },
@@ -919,17 +1287,38 @@ TOOL_DECLARATIONS = [
         "name": "check_lumi_dependence",
         "description": (
             "Profile <RefMult> vs BBC/ZDC rate and fit linear slope. "
+            "Reads from the active step1 output (step1_sigma_clip.npz or "
+            "step1_image_seg.npz, whichever was run most recently). "
             "Does NOT apply any correction or modify data. "
             "Call this BEFORE deciding whether lumi correction is needed. "
-            "Returns slope, variation, and significance for each rate."
+            "Returns slope, variation, and significance for each rate. "
+            "Already applies RefMult > refmult_cut filter (default 20). "
+            "Configurable options (all via update_config, NO code change needed): "
+            "lumi_correction.refmult_cut (default 20), "
+            "lumi_correction.min_rate (default 0, set to 1 to exclude rate=0 events), "
+            "lumi_correction.rate_percentile_range (default [1,99], controls data binning range "
+            "by percentile — use [0.01,99.99] for wider range or [0,100] for full range), "
+            "lumi_correction.plot_xlim / plot_ylim (shared default for both BBC and ZDC), "
+            "lumi_correction.bbc_plot_xlim (e.g. [0,12000], BBC-specific x-axis range), "
+            "lumi_correction.bbc_plot_ylim (e.g. [0,100], BBC-specific y-axis range), "
+            "lumi_correction.zdc_plot_xlim (e.g. [0,400], ZDC-specific x-axis range), "
+            "lumi_correction.zdc_plot_ylim (e.g. [0,100], ZDC-specific y-axis range). "
+            "Per-rate keys override shared plot_xlim/plot_ylim. "
+            "These keys may not appear in get_config until set — use update_config to create them."
         ),
         "parameters": {"type": "object", "properties": {}},
     },
     {
         "name": "apply_lumi_correction",
         "description": (
-            "Apply luminosity correction. Call only after check_lumi_dependence "
-            "and user decision. Specify which rates to correct."
+            "Apply luminosity correction. Reads from the active step1 output "
+            "(step1_sigma_clip.npz or step1_image_seg.npz). Saves to step2/step2.npz. "
+            "Call only after check_lumi_dependence and user decision. Specify which rates to correct. "
+            "Produces weight_bbc and weight_zdc (RefMult-scaling weights). "
+            "These are baked into refmult_lumi via stochastic rounding: "
+            "refmult_lumi = round(refmult × weight_bbc × weight_zdc). "
+            "The weights are NOT carried forward as event weights — their effect "
+            "is already inside refmult_lumi (and later refmult_corr)."
         ),
         "parameters": {
             "type": "object",
@@ -950,7 +1339,14 @@ TOOL_DECLARATIONS = [
         "name": "run_vz_correction",
         "description": (
             "Run Vz correction (erf-edge fitting + h-ratio scaling + bin-by-bin reweighting). "
-            "Optionally override fit_range and vz_bin_width."
+            "Optionally override fit_range and vz_bin_width. "
+            "Produces two weights: "
+            "(1) weight_vz1 = h(Vz=0)/h(Vz_bin), a RefMult-scaling weight baked into "
+            "refmult_corr via stochastic rounding (NOT carried as event weight). "
+            "(2) weight_vz2 = H0(r)/H_bin(r), a pure event weight that corrects "
+            "residual shape differences. weight_vz2 is the ONLY prior weight used "
+            "in step 4 (Glauber fit) and step 5 (centrality). "
+            "Plot axis ranges: set vz_correction.plot_xlim and vz_correction.plot_ylim via update_config."
         ),
         "parameters": {
             "type": "object",
@@ -974,7 +1370,13 @@ TOOL_DECLARATIONS = [
             "Method: 'grid_search' (fast, no uncertainties) or 'mcmc' (posteriors). "
             "Always specify fit_range based on the RefMult distribution shape. "
             "For grid_search: specify npp_range, k_range, x_range, eff_range as [min, max]. "
-            "For mcmc: specify prior_npp, prior_k, prior_x, prior_eff as [min, max]."
+            "For mcmc: specify prior_npp, prior_k, prior_x, prior_eff as [min, max]. "
+            "Plot axis ranges: set glauber.plot_xlim and glauber.plot_ylim via update_config. "
+            "Model: N_i=(1-x)*Npart/2+x*Ncoll, n~NBD(npp*N, k*N), "
+            "p_det=0.98*(1-n*eff/540), RefMult~Binom(n,p_det). "
+            "MC is normalized to data within fit_range for comparison plots. "
+            "Data histogram uses refmult_corr (has weight_bbc, weight_zdc, weight_vz1 "
+            "baked in) with weight_vz2 as histogram weights. No new weights produced."
         ),
         "parameters": {
             "type": "object",
@@ -987,31 +1389,40 @@ TOOL_DECLARATIONS = [
                 "fit_range": {
                     "type": "array",
                     "items": {"type": "number"},
-                    "description": "RefMult range for fitting, e.g. [50, 350].",
+                    "description": "RefMult range for chi2 fitting, e.g. [50, 350].",
+                },
+                "plot_range": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": "RefMult range for display plots, e.g. [0, 350]. Defaults to [0, fit_range upper]. Shows full data with fit range marked by vertical lines.",
                 },
                 "npp_range": {
                     "type": "array",
                     "items": {"type": "number"},
-                    "description": "Search/prior range for npp [min, max].",
+                    "description": "Range for npp [min, max]. Mean multiplicity per participant pair; controls overall RefMult scale. Typical: 0.8-2.0.",
                 },
                 "k_range": {
                     "type": "array",
                     "items": {"type": "number"},
-                    "description": "Search/prior range for k [min, max].",
+                    "description": "Range for k [min, max]. NBD dispersion per NN collision; controls distribution width. Smaller k = wider tail. Typical: 1-5.",
                 },
                 "x_range": {
                     "type": "array",
                     "items": {"type": "number"},
-                    "description": "Search/prior range for x [min, max].",
+                    "description": "Range for x [min, max]. Hard/soft mixing: x=0 pure Npart/2, x=1 pure Ncoll. Typical: 0.1-0.2.",
                 },
                 "eff_range": {
                     "type": "array",
                     "items": {"type": "number"},
-                    "description": "Search/prior range for eff [min, max].",
+                    "description": "Range for eff [min, max]. Multiplicity-dependent efficiency SLOPE (NOT trigger eff). p_det=0.98*(1-n*eff/540). eff=0 means flat 98% detection. Typical: 0.02-0.05.",
                 },
                 "n_grid": {
                     "type": "integer",
                     "description": "Grid steps per parameter (grid_search only).",
+                },
+                "n_refine": {
+                    "type": "integer",
+                    "description": "Number of refinement rounds after coarse grid (default 1). Each round zooms ±1 coarse step around the best point.",
                 },
                 "n_walkers": {
                     "type": "integer",
@@ -1031,7 +1442,12 @@ TOOL_DECLARATIONS = [
             "Define centrality bins using hybrid data+MC method. "
             "Requires completed Glauber fit. "
             "data_fraction_pct controls the boundary between data-driven (central) "
-            "and MC-driven (peripheral) region."
+            "and MC-driven (peripheral) region. "
+            "Produces weight_trigger: MC/data ratio fitted with rational function, "
+            "applied as per-event weight for peripheral events (RefMult below the "
+            "data_fraction_pct crossover). Central events get weight=1. "
+            "Final weight_total = weight_vz2 × weight_trigger (only pure event "
+            "weights; weight_bbc/zdc/vz1 are already in refmult_corr)."
         ),
         "parameters": {
             "type": "object",
@@ -1064,13 +1480,13 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "list_plots",
-        "description": "List available QA plot PNG files. Pass 'lumi_check' for lumi check plots.",
+        "description": "List available QA plot PNG files for a given step.",
         "parameters": {
             "type": "object",
             "properties": {
                 "step": {
                     "type": "string",
-                    "description": "Step or directory name (e.g. 'step1', 'step4', 'lumi_check').",
+                    "description": "Step name (e.g. 'step1', 'step2', 'step4').",
                 },
             },
         },
@@ -1091,7 +1507,9 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "get_config",
-        "description": "Read pipeline configuration. Use dot notation for sections, e.g. 'glauber.mcmc'.",
+        "description": "Read pipeline configuration. Use dot notation for sections, e.g. 'glauber.mcmc'. "
+            "NOTE: not all supported keys are shown — some (like plot_xlim, plot_ylim) only appear after being set via update_config. "
+            "Check tool descriptions for the full list of configurable options per step.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -1106,7 +1524,7 @@ TOOL_DECLARATIONS = [
             "type": "object",
             "properties": {
                 "key": {"type": "string", "description": "Config key in dot notation."},
-                "value": {"type": "string", "description": "New value (JSON-encoded for lists/dicts)."},
+                "value": {"description": "New value. Pass strings, numbers, booleans, or arrays directly."},
             },
             "required": ["key", "value"],
         },
@@ -1154,10 +1572,110 @@ TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "query_knowledge_base",
+        "description": (
+            "Search the knowledge base of prior centrality analysis slides and notes. "
+            "Returns relevant excerpts from PDF slides (with page images) and user-saved notes. "
+            "Use this to find precedent, reference values, or methods from prior analyses. "
+            "Results are scoped to the current energy by default. "
+            "Slide images are AUTO-DISPLAYED to the user as collapsible reference cards — "
+            "do NOT call view_plot to show them. Use view_kb_image to show a slide inline."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Search query (e.g. 'pileup rejection method for 7.7 GeV').",
+                },
+                "energy": {
+                    "type": "string",
+                    "description": "Energy label to filter by (default: current session energy).",
+                },
+                "include_general": {
+                    "type": "boolean",
+                    "description": "Include general-study PDFs with no energy tag (default false).",
+                },
+                "include_other_energies": {
+                    "type": "boolean",
+                    "description": "Include results from other energies (default false).",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "view_kb_image",
+        "description": (
+            "Display a KB slide image inline in the chat. Use this when the user "
+            "asks to see a specific slide from the knowledge base. "
+            "Path pattern: 'kb/images/{pdf_stem}_p{page_number}.png'. "
+            "Example: 'kb/images/ZuowenLiu_Centrality_7p7GeV_20230718_p6.png'. "
+            "To show multiple pages, call this tool multiple times with different page numbers."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Path to KB slide image: kb/images/{pdf_stem}_p{N}.png",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "list_kb_pages",
+        "description": (
+            "List all pages of a KB document with text snippets and image paths. "
+            "Use this to browse a full PDF document from the knowledge base — "
+            "shows every page with a text preview and the image path for view_kb_image. "
+            "Use after query_knowledge_base finds a relevant PDF, to see all its pages."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "pdf_stem": {
+                    "type": "string",
+                    "description": (
+                        "PDF filename without extension (e.g. 'HoSanKo_Isobar_RefMult3_Centrality'). "
+                        "Supports partial match."
+                    ),
+                },
+            },
+            "required": ["pdf_stem"],
+        },
+    },
+    {
+        "name": "save_to_knowledge_base",
+        "description": (
+            "Save a finding or note to the knowledge base for future retrieval. "
+            "Use this to record important results, decisions, or observations "
+            "that should be searchable in future sessions."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "Text content to save.",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional tags for categorization (e.g. ['pileup', 'decision']).",
+                },
+            },
+            "required": ["text"],
+        },
+    },
+    {
         "name": "request_code_change",
         "description": (
-            "Request a code change via the programmer agent (Claude Sonnet). "
-            "Use this to add new analysis methods, new tools, or modify existing ones."
+            "Request a code change via the 4-stage coder pipeline "
+            "(Planner -> Coder -> Reviewer -> Tester). "
+            "Use this to add new analysis methods, new tools, or modify existing ones. "
+            "Changes are auto-applied if all gates pass."
         ),
         "parameters": {
             "type": "object",
@@ -1197,8 +1715,14 @@ _TOOL_MAP = {
     "read_centrality_table": tool_read_centrality_table,
     "compare_with_reference": tool_compare_with_reference,
     "update_notes": tool_update_notes,
+    "query_knowledge_base": tool_query_knowledge_base,
+    "view_kb_image": tool_view_kb_image,
+    "list_kb_pages": tool_list_kb_pages,
+    "save_to_knowledge_base": tool_save_to_knowledge_base,
     "request_code_change": tool_request_code_change,
 }
+
+
 
 
 def dispatch_tool(name: str, args: dict, session: Session):

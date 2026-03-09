@@ -1,0 +1,56 @@
+[
+  {
+    "pdf": "Nigmatkulov_centrality_20220816.pdf",
+    "pdf_stem": "Nigmatkulov_centrality_20220816",
+    "page": 1,
+    "text": "Trigger inefficiency for Au+Au 14.6 GeV\nFit range: [6, 164]\nGrigory Nigmatkulov for the centrality group\n  NO.   NAME      VALUE        \n   1  p0           9.77388e-01 \n   2  p1           4.53524e-01 \n   3  p2           8.81958e-01 \n   4  p3          -3.72169e-01 \n   5  p4           1.04221e-04 \n   6  p5          -1.01937e-06 \n   7  p6           6.75986e+00\nTF1 *f1 = new TF1(\u201cf1\u201d,\u201d[0]+[1]/([2]*x + [3]) + [4]*([2]*x + [3]) +[6]/TMath::Power([2]*x+[3] ,2) +\n[5]*TMath::Power([2]*x+[3] ,2)\", 6, 164)\nLeft edge is the low refMult edge of \n75-80% centrality bin\n\n[Figure descriptions]\nTrigger inefficiency for Au+Au 14.6 GeV\n\nTF1 *f1 = new TF1(\"f1\",\"[0]+[1]/([2]*x + [3]) + [4]*([2]*x + [3]) + [6]/TMath::Power([2]*x+[3] ,2) + [5]*TMath::Power([2]*x+[3] ,2)\", 6, 164)\n\nnpp=1.30, k=9.30, x=0.10\nFit range: [6, 164]\n\n**Plot Description:**\nThis is a scatter plot showing the ratio of MC (Monte Carlo) to data as a function of Refmult (MC). Blue crosses with error bars represent the data points, and a red line shows a fit to these data points. The Y-axis is labeled \"MC/data\" and the X-axis is labeled \"Refmult (MC)\". The ratio starts high (around 1.8) at low Refmult values, rapidly decreases to around 1.0, and then remains relatively flat around 1.0 for Refmult values from approximately 40 to 220.\n\n**Table 1 (hRatio):**\nhRatio\nEntries: 189\nMean: 112.2\nStd Dev: 67.95\n\u03c7\u00b2/ndf: 192.8 / 151\np0: 0.9774 \u00b1 0.0647\np1: 0.4535 \u00b1 1.3483\np2: 0.882 \u00b1 0.879\np3: -0.3722 \u00b1 3.2235\np4: 0.0001042 \u00b1 0.0009936\np5: -1.019e-06 \u00b1 5.664e-06\np6: 6.76 \u00b1 29.35\n\n**Table 2 (Fit Parameters):**\nNO. NAME VALUE\n1 p0 9.77388e-01\n2 p1 4.53524e-01\n3 p2 8.81958e-01\n4 p3 -3.72169e-01\n5 p4 1.04221e-04\n6 p5 -1.01937e-06\n7 p6 6.75986e+00\n\nLeft edge is the low refMult edge of\n75-80% centrality bin\n\nGrigory Nigmatkulov for the centrality group",
+    "energy": "14p6",
+    "step": "glauber",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_centrality_20220816_p1.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 8
+  },
+  {
+    "pdf": "Nigmatkulov_centrality_20220816.pdf",
+    "pdf_stem": "Nigmatkulov_centrality_20220816",
+    "page": 2,
+    "text": "Fit range: [4, 164]\n  NO.   NAME      VALUE     \n   1  p0           1.05956e+00 \n   2  p1          -1.25292e+00 \n   3  p2           5.51106e-01  \n   4  p3           1.65283e+00 \n   5  p4          -1.48792e-03  \n   6  p5           8.15878e-06  \n   7  p6           1.31733e+01 \nGrigory Nigmatkulov for the centrality group\nTry to vary left edge of the fit\n\n[Figure descriptions]\n**Slide Content:**\n\n**Main Title/Annotation:**\nTry to vary left edge of the fit\n\n**Plot Title/Parameters:**\nnpp=1.30, k=9.30, x=0.10\n\n**Plot Description:**\nThis is a histogram showing the ratio of MC (Monte Carlo) to data values as a function of Refmult (MC). Blue points with error bars represent the data, which appears noisy, especially at higher Refmult values. A red curve is fitted to these data points, showing an initial decrease from Refmult ~0 to ~60, and then flattening out around a value of 1.\n\n**Plot Axis Labels:**\n*   Y-axis: MC/data\n*   X-axis: Refmult (MC)\n\n**Table: hRatio**\n| Entries | 189 |\n|---|---|\n| Mean | 112.2 |\n| Std Dev | 67.95 |\n| \u03c7\u00b2/ndf | 198.4 / 154 |\n| p0 | 1.06 \u00b1 0.05 |\n| p1 | -1.253 \u00b1 0.677 |\n| p2 | 0.5511 \u00b1 0.0880 |\n| p3 | 1.653 \u00b1 0.251 |\n| p4 | -0.001488 \u00b1 0.001322 |\n| p5 | 8.159e-06 \u00b1 9.891e-06 |\n| p6 | 13.17 \u00b1 1.17 |\n\n**Fit Range:**\nFit range: [4, 164]\n\n**Table: Fit Parameters (NO., NAME, VALUE)**\n| NO. | NAME | VALUE |\n|---|---|---|\n| 1 | p0 | 1.05956e+00 |\n| 2 | p1 | -1.25292e+00 |\n| 3 | p2 | 5.51106e-01 |\n| 4 | p3 | 1.65283e+00 |\n| 5 | p4 | -1.48792e-03 |\n| 6 | p5 | 8.15878e-06 |\n| 7 | p6 | 1.31733e+01 |\n\n**Footer/Credit:**\nGrigory Nigmatkulov for the centrality group",
+    "energy": null,
+    "step": "glauber",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_centrality_20220816_p2.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 10
+  },
+  {
+    "pdf": "Nigmatkulov_centrality_20220816.pdf",
+    "pdf_stem": "Nigmatkulov_centrality_20220816",
+    "page": 3,
+    "text": "Centrality cuts\nGrigory Nigmatkulov for the centrality group\nFrom Shuai Zhou\n\n[Figure descriptions]\n**Centrality cuts**\n\nFrom Shuai Zhou\n\nThis image displays a table titled \"Centrality cuts\".\nThe table has five columns:\n\n*   **Centrality**\n*   **High Cut (refMultCorr)**\n*   **Low Cut (refMultCorr)**\n*   **Percent in this bin**\n*   **Cumulative Percent**\n\nHere are the values in the table:\n\n| Centrality | High Cut (refMultCorr) | Low Cut (refMultCorr) | Percent in this bin | Cumulative Percent |\n| :--------- | :--------------------- | :-------------------- | :------------------ | :----------------- |\n| 0-5%       | 500                    | 270                   | 0.050433            | 0.050433           |\n| 5-10%      | 270                    | 223                   | 0.0497344           | 0.100167           |\n| 10-15%     | 223                    | 185                   | 0.0502157           | 0.150383           |\n| 15-20%     | 185                    | 154                   | 0.0491935           | 0.199577           |\n| 20-25%     | 154                    | 127                   | 0.049482            | 0.249059           |\n| 25-30%     | 127                    | 103                   | 0.051898            | 0.300957           |\n| 30-35%     | 103                    | 84                    | 0.049053            | 0.35001            |\n| 35-40%     | 84                     | 67                    | 0.050709            | 0.400719           |\n| 40-45%     | 67                     | 53                    | 0.049846            | 0.450565           |\n| 45-50%     | 53                     | 41                    | 0.05118             | 0.501745           |\n| 50-55%     | 41                     | 32                    | 0.046178            | 0.547923           |\n| 55-60%     | 32                     | 24                    | 0.050381            | 0.598304           |\n| 60-65%     | 24                     | 18                    | 0.047183            | 0.645487           |\n| 65-70%     | 18                     | 13                    | 0.050503            | 0.69599            |\n| 70-75%     | 13                     | 9                     | 0.053509            | 0.749499           |\n| 75-80%     | 9                      | 6                     | 0.05559             | 0.805089           |\n\nGrigory Nigmatkulov for the centrality group",
+    "energy": null,
+    "step": "centrality",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Nigmatkulov_centrality_20220816_p3.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 6
+  },
+  {
+    "pdf": "Nigmatkulov_centrality_20220816.pdf",
+    "pdf_stem": "Nigmatkulov_centrality_20220816",
+    "page": 0,
+    "text": "Trigger inefficiency for Au+Au 14.6 GeV\nFit range: [6, 164]\nGrigory Nigmatkulov for the centrality group\n  NO.   NAME      VALUE        \n   1  p0           9.77388e-01 \n   2  p1           4.53524e-01 \n   3  p2           8.81958e-01 \n   4  p3          -3.72169e-01 \n   5  p4           1.04221e-04 \n   6  p5          -1.01937e-06 \n   7  p6           6.75986e+00\nTF1 *f1 = new TF1(\u201cf1\u201d,\u201d[0]+[1]/([2]*x + [3]) + [4]*([2]*x + [3]) +[6]/TMath::Power([2]*x+[3] ,2) +\n[5]*TMath::Power([2]*x+[3] ,2)\", 6, 164)\n---\nFit range: [4, 164]\n  NO.   NAME      VALUE     \n   1  p0           1.05956e+00 \n   2  p1          -1.25292e+00 \n   3  p2           5.51106e-01  \n   4  p3           1.65283e+00 \n   5  p4          -1.48792e-03  \n   6  p5           8.15878e-06  \n   7  p6           1.31733e+01 \nGrigory Nigmatkulov for the centrality group\nTry to vary left edge of the fit\n\n[Figure descriptions]\n**Slide Content:**\n\n**Main Title/Annotation:**\nTry to vary left edge of the fit\n\n**Plot Title/Parameters:**\nnpp=1.30, k=9.3\n---\nCentrality cuts\nGrigory Nigmatkulov for the centrality group\nFrom Shuai Zhou\n\n[Figure descriptions]\n**Centrality cuts**\n\nFrom Shuai Zhou\n\nThis image displays a table titled \"Centrality cuts\".\nThe table has five columns:\n\n*   **Centrality**\n*   **High Cut (refMultCorr)**\n*   **Low Cut (refMultCorr)**\n*   **Percent in this bin**\n*   **Cumulative Percent**\n\nHere are the values in the table:\n\n| Centrality | High Cut (refMultCorr) | Low Cut (refMultCorr) | Percent in this bin | Cumulative Percent |\n|",
+    "energy": "14p6",
+    "step": null,
+    "source": "slide",
+    "granularity": "document",
+    "image_path": null,
+    "extraction": "concat"
+  }
+]

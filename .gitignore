@@ -52,3 +52,11 @@ Thumbs.db
 # --- Misc ---
 siyuan.jpg
 ZuowenLiu_Centrality_7p7GeV_20230718.pdf
+RAG4EIC_WG_March_03_2026.pdf
+
+# --- RAG (large, rebuild with kb/ingest.py + kb/embed.py) ---
+kb/store/
+kb/images/
+rag/*.pdf
+rag/*.pptx
+rag/*.xlsx

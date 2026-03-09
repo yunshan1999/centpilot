@@ -1,0 +1,37 @@
+frozen_files:
+  - "src/physics/*.py"
+  - "src/pipeline/step4_glauber_fit.py"
+  - "src/pipeline/step5_centrality.py"
+
+allowed_dirs:
+  - "src/agent/"
+  - "src/pipeline/"
+  - "configs/"
+  - "kb/"
+  - "tests/"
+  - "scripts/"
+
+models:
+  planner:
+    provider: "groq"
+    model: "qwen/qwen3-32b"
+    api_key_env: "GROQ_API_KEY"
+  coder:
+    provider: "groq"
+    model: "llama-3.3-70b-versatile"
+    api_key_env: "GROQ_API_KEY"
+  reviewer:
+    provider: "groq"
+    model: "qwen/qwen3-32b"
+    api_key_env: "GROQ_API_KEY"
+  tester: null
+
+max_retries: 3
+auto_apply: true
+
+smoke_test_modules:
+  - "src.agent.tools"
+  - "src.agent.orchestrator"
+  - "src.pipeline.step1_pileup_rejection"
+  - "src.pipeline.step2_lumi_correction"
+  - "src.pipeline.step3_vz_correction"

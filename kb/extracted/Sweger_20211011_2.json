@@ -1,0 +1,70 @@
+[
+  {
+    "pdf": "Sweger_20211011_2.pdf",
+    "pdf_stem": "Sweger_20211011_2",
+    "page": 1,
+    "text": "Follow-Up Plots\nfor \ud835\udc60!! = 19.6 GeV 2019 Production\nThe following plots were requested at today\u2019s meeting.\nZachary Sweger\n(zwsweger@ucdavis.edu)\n1\nCentrality Meeting\nZachary Sweger\n10/12/2021\n\n[Figure descriptions]\nUC DAVIS\nUNIVERSITY OF CALIFORNIA\n\nFollow-Up Plots\nfor $\\sqrt{S_{NN}} = 19.6$ GeV 2019 Production\n\nThe following plots were requested at today's meeting.\n\nZachary Sweger\n(zwsweger@ucdavis.edu)\n\nZachary Sweger\n10/12/2021\nCentrality Meeting\n1",
+    "energy": "19p6",
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Sweger_20211011_2_p1.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 1,
+    "n_tables": 0
+  },
+  {
+    "pdf": "Sweger_20211011_2.pdf",
+    "pdf_stem": "Sweger_20211011_2",
+    "page": 2,
+    "text": "<refMult> vs runId\n2\nCentrality Meeting\nZachary Sweger\n10/12/2021\n?\nZoomed\n\n[Figure descriptions]\n**Overall Slide Title:**\n<refMult> vs runId\n\n**University Affiliation:**\nUCDAVIS\nUNIVERSITY OF CALIFORNIA\n\n**Plot 1 (Left Plot):**\n*   **Plot Title:** hRefMultVsRunNumber\n*   **Plot Type:** Histogram\n*   **X-axis Label:** runId (multiplied by x10^6)\n*   **Y-axis Label:** <refMult>\n*   **Description:** This plot is a histogram showing the average reference multiplicity (<refMult>) as a function of the run ID. The y-axis ranges from 0 to 140. Data points are represented by vertical lines. There's an annotated circle with an 'I' inside and a '?' next to it, pointing to a region where <refMult> is around 30 for runId around 20.078 x 10^6, possibly indicating an outlier or an area of interest.\n*   **Statistics Box:**\n    *   hRefMultVsRunNumber\n    *   Entries: 1.239325e+09\n    *   Mean: 2.008e+07\n    *   Mean y: 100.3\n    *   RMS: 9293\n    *   RMS y: 91.88\n*   **Timestamp:** Tue Oct 12 16:19:51 2021\n\n**Plot 2 (Right Plot):**\n*   **Plot Title:** Zoomed hRefMultVsRunNumber\n*   **Plot Type:** Histogram\n*   **X-axis Label:** runId (multiplied by x10^6)\n*   **Y-axis Label:** <refMult>\n*   **Description:** This is a zoomed-in version of the left histogram, focusing on the y-axis range from 90 to 110. It shows the detailed fluctuations of the <refMult> around its mean value (100.3) for various run IDs, revealing more granular variations than the broader view.\n*   **Statistics Box:**\n    *   hRefMultVsRunNumber\n    *   Entries: 1.239325e+09\n    *   Mean: 2.008e+07\n    *   Mean y: 100.3\n    *   RMS: 9293\n    *   RMS y: 91.88\n*   **Timestamp:** Tue Oct 12 16:21:26 2021\n\n**Footer Information:**\n*   **Presenter:** Zachary Sweger\n*   **Date:** 10/12/2021\n*   **Meeting:** Centrality Meeting\n*   **Page Number:** 2",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Sweger_20211011_2_p2.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 1
+  },
+  {
+    "pdf": "Sweger_20211011_2.pdf",
+    "pdf_stem": "Sweger_20211011_2",
+    "page": 3,
+    "text": "<ZdcCoincidenceRate> vs runId\n3\nCentrality Meeting\nZachary Sweger\n10/12/2021\n\n[Figure descriptions]\nUCDAVIS\nUNIVERSITY OF CALIFORNIA\n\n<ZdcCoincidenceRate> vs runId\n\n**Plot Title:** hZdcCoincidenceRateVsRunNumber\n\n**Plot Description:**\nThis is a scatter plot showing the <ZDC coincidence rate> (in kHz) against the runId (x10^6).\nThe y-axis, <ZDC coincidence rate>, ranges from 0 to 1000 kHz.\nThe x-axis, runId, ranges from approximately 20.06 x 10^6 to 20.09 x 10^6.\nThe plot displays individual data points representing the coincidence rate for different run IDs. The data points are mostly concentrated below 600 kHz, showing some horizontal banding and varying densities across the runId range.\n\n**Plot Statistics Table:**\nhZdcCoincidenceRateVsRunNumber\nEntries: 6.196623e+08\nMean: 2.008e+07\nMean y: 332.6\nRMS: 9293\nRMS y: 130.8\n\nZachary Sweger\nTue Oct 12 16:27:30 2021\n10/12/2021\nCentrality Meeting\n3",
+    "energy": null,
+    "step": null,
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Sweger_20211011_2_p3.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 2,
+    "n_tables": 1
+  },
+  {
+    "pdf": "Sweger_20211011_2.pdf",
+    "pdf_stem": "Sweger_20211011_2",
+    "page": 4,
+    "text": "<refMult> vs runId\n4\nCentrality Meeting\nZachary Sweger\n10/12/2021\n?\nZoomed\n\n[Figure descriptions]\nUCDAVIS\nUNIVERSITY OF CALIFORNIA\n\n<refMult> vs runId\n\n**Left Plot**\nType: Histogram / Bar chart. It displays the \"BTofMatched\" values against \"runId\".\nX-axis Label: runId (values scaled by x10^6)\nY-axis Label: BTofMatched\nX-axis Range: From approximately 20.06 to 20.09 (x10^6)\nY-axis Range: From 0 to 140\nTrends: The plot shows data points mostly fluctuating around 90-100 on the Y-axis. There is one distinct peak at approximately 120 around runId 20.06 x10^6, and one very low value around 25 at runId 20.078 x10^6. Other data points generally remain within the 90-100 range.\nTimestamp: Tue Oct 12 16:31:38 2021\n\n**Table for Left Plot**\nHeader: hTofMatchedVsRunNumber\nEntries: 6.196623e+08\nMean: 2.008e+07\nMean y: 96.36\nRMS: 9293\nRMS y: 89.61\n\n**Right Plot (Zoomed)**\nTitle: Zoomed\nType: Histogram / Bar chart, a zoomed-in view of the left plot's y-axis range. It displays the \"BTofMatched\" values against \"runId\".\nX-axis Label: runId (values scaled by x10^6)\nY-axis Label: BTofMatched\nX-axis Range: From approximately 20.06 to 20.09 (x10^6)\nY-axis Range: From 90 to 110\nTrends: This zoomed view shows the detailed fluctuations of the \"BTofMatched\" values. Most values are between 90 and 102. There are several spikes reaching up to 100-102, and dips down to around 92-94. The single very low value seen in the left plot is not fully visible in this zoomed Y-axis range, but its base might be implied by a very short bar.\nTimestamp: Tue Oct 12 16:32:22 2021\n\n**Table for Right Plot**\nHeader: hTofMatchedVsRunNumber\nEntries: 6.196623e+08\nMean: 2.008e+07\nMean y: 96.36\nRMS: 9293\nRMS y: 89.61\n\n**Footer Information**\nZachary Sweger\n10/12/2021\nCentrality Meeting\n4",
+    "energy": null,
+    "step": "pileup",
+    "source": "slide",
+    "granularity": "page",
+    "image_path": "kb/images/Sweger_20211011_2_p4.png",
+    "extraction": "pymupdf+gemini",
+    "n_images": 3,
+    "n_tables": 2
+  },
+  {
+    "pdf": "Sweger_20211011_2.pdf",
+    "pdf_stem": "Sweger_20211011_2",
+    "page": 0,
+    "text": "Follow-Up Plots\nfor \ud835\udc60!! = 19.6 GeV 2019 Production\nThe following plots were requested at today\u2019s meeting.\nZachary Sweger\n(zwsweger@ucdavis.edu)\n1\nCentrality Meeting\nZachary Sweger\n10/12/2021\n\n[Figure descriptions]\nUC DAVIS\nUNIVERSITY OF CALIFORNIA\n\nFollow-Up Plots\nfor $\\sqrt{S_{NN}} = 19.6$ GeV 2019 Production\n\nThe following plots were requested at today's meeting.\n\nZachary Sweger\n(zwsweger@ucdavis.edu)\n\nZachary Sweger\n10/12/2021\nCentrality Meeting\n1\n---\n<refMult> vs runId\n2\nCentrality Meeting\nZachary Sweger\n10/12/2021\n?\nZoomed\n\n[Figure descriptions]\n**Overall Slide Title:**\n<refMult> vs runId\n\n**University Affiliation:**\nUCDAVIS\nUNIVERSITY OF CALIFORNIA\n\n**Plot 1 (Left Plot):**\n*   **Plot Title:** hRefMultVsRunNumber\n*   **Plot Type:** Histogram\n*   **X-axis Label:** runId (multiplied by x10^6)\n*   **Y-axis Label:** <refMult>\n*   **Description:** This plot is a histogram showing the average reference multiplicity (<refMult>) as a function of th\n---\n<refMult> vs runId\n4\nCentrality Meeting\nZachary Sweger\n10/12/2021\n?\nZoomed\n\n[Figure descriptions]\nUCDAVIS\nUNIVERSITY OF CALIFORNIA\n\n<refMult> vs runId\n\n**Left Plot**\nType: Histogram / Bar chart. It displays the \"BTofMatched\" values against \"runId\".\nX-axis Label: runId (values scaled by x10^6)\nY-axis Label: BTofMatched\nX-axis Range: From approximately 20.06 to 20.09 (x10^6)\nY-axis Range: From 0 to 140\nTrends: The plot shows data points mostly fluctuating around 90-100 on the Y-axis. There is one ",
+    "energy": "19p6",
+    "step": null,
+    "source": "slide",
+    "granularity": "document",
+    "image_path": null,
+    "extraction": "concat"
+  }
+]

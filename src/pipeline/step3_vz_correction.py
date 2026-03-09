@@ -206,6 +206,8 @@ def _plot_refmult_vzbins(
     title_suffix: str,
     out_path: Path,
     weights: Optional[np.ndarray] = None,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> None:
     """Plot RefMult distributions per Vz bin overlaid, with ratio panel.
 
@@ -280,7 +282,12 @@ def _plot_refmult_vzbins(
     ax_top.set_title(f"RefMult per Vz bin — {title_suffix}\n"
                      f"(text labels = Vz bin center [cm])", fontsize=13)
     ax_top.grid(True, alpha=0.2)
-    ax_top.set_xlim(0, min(500, rm_max))
+    if xlim:
+        ax_top.set_xlim(xlim)
+    else:
+        ax_top.set_xlim(0, min(500, rm_max))
+    if ylim:
+        ax_top.set_ylim(ylim)
 
     sm = plt.cm.ScalarMappable(
         cmap=cmap,
@@ -304,12 +311,16 @@ def _plot_refmult_vzbins(
 
 def _plot_h_vz(
     fits_before: List[dict],
-    fits_after: List[dict],
+    fits_after_s1: List[dict],
+    fits_after_s2: List[dict],
     h0_before: float,
-    h0_after: float,
+    h0_after_s1: float,
+    h0_after_s2: float,
     out_path: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> None:
-    """Left: h(Vz) before/after sub-step 1.  Right: h(Vz)/h(0) ratio."""
+    """Left: h(Vz) before / after s1 / after s2.  Right: h(Vz)/h(0) ratio."""
 
     def _extract(fits):
         good = [(r["vz_center"], r["h"], r["h_err"]) for r in fits
@@ -319,35 +330,41 @@ def _plot_h_vz(
         vz, h, herr = zip(*good)
         return np.array(vz), np.array(h), np.array(herr)
 
-    vz1, h1, e1 = _extract(fits_before)
-    vz2, h2, e2 = _extract(fits_after)
+    series = [
+        (_extract(fits_before),    h0_before,    "steelblue", "o-", "Before"),
+        (_extract(fits_after_s1),  h0_after_s1,  "tomato",    "s-", "After s1 (h-ratio)"),
+        (_extract(fits_after_s2),  h0_after_s2,  "seagreen",  "^-", "After s2 (reweight)"),
+    ]
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(14, 5))
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(14, 5), sharex=True)
 
-    if len(vz1):
-        ax_l.errorbar(vz1, h1, yerr=e1, fmt="o-", ms=4, lw=1.4,
-                      color="steelblue", label=f"Before  (h₀={h0_before:.3f})")
-    if len(vz2):
-        ax_l.errorbar(vz2, h2, yerr=e2, fmt="s-", ms=4, lw=1.4,
-                      color="tomato", label=f"After   (h₀={h0_after:.3f})")
-    ax_l.axhline(h0_before, color="steelblue", lw=0.8, ls="--", alpha=0.4)
-    ax_l.axhline(h0_after,  color="tomato",    lw=0.8, ls="--", alpha=0.4)
+    for (vz_arr, h_arr, e_arr), h0, color, fmt, label in series:
+        if len(vz_arr) == 0:
+            continue
+        ax_l.errorbar(vz_arr, h_arr, yerr=e_arr, fmt=fmt, ms=4, lw=1.4,
+                      color=color, label=f"{label}  (h₀={h0:.3f})")
+        ax_l.axhline(h0, color=color, lw=0.8, ls="--", alpha=0.4)
+        if h0 > 0:
+            ax_r.errorbar(vz_arr, h_arr / h0, yerr=e_arr / h0, fmt=fmt,
+                          ms=4, lw=1.4, color=color, label=label)
+
     ax_l.set_xlabel("Vz (cm)", fontsize=12)
     ax_l.set_ylabel("h — shoulder position", fontsize=12)
-    ax_l.set_title("h(Vz) before and after sub-step 1", fontsize=13)
+    ax_l.set_title("h(Vz) — before, after s1, after s2", fontsize=13)
     ax_l.legend(fontsize=10)
     ax_l.grid(True, alpha=0.25)
+    if xlim:
+        ax_l.set_xlim(xlim)
+    if ylim:
+        ax_l.set_ylim(ylim)
 
-    if len(vz1) and h0_before > 0:
-        ax_r.errorbar(vz1, h1 / h0_before, yerr=e1 / h0_before, fmt="o-",
-                      ms=4, lw=1.4, color="steelblue", label="Before")
-    if len(vz2) and h0_after > 0:
-        ax_r.errorbar(vz2, h2 / h0_after, yerr=e2 / h0_after, fmt="s-",
-                      ms=4, lw=1.4, color="tomato", label="After (should be ≈1)")
     ax_r.axhline(1.0,   color="black", lw=1.0, ls="--")
     ax_r.axhline(1.005, color="gray",  lw=0.7, ls=":", alpha=0.7)
     ax_r.axhline(0.995, color="gray",  lw=0.7, ls=":", alpha=0.7)
-    ax_r.set_ylim(0.97, 1.03)
+    if not ylim:
+        ax_r.set_ylim(0.97, 1.03)
+    if xlim:
+        ax_r.set_xlim(xlim)
     ax_r.set_xlabel("Vz (cm)", fontsize=12)
     ax_r.set_ylabel("h(Vz) / h(Vz=0)", fontsize=12)
     ax_r.set_title("h(Vz)/h(0) — after should be flat at 1", fontsize=13)
@@ -391,6 +408,8 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
     vz_max  = config["cuts"]["vz_max_cm"]
     bin_w   = vz_cfg["vz_bin_width_cm"]
     fit_rng = tuple(vz_cfg["erf_fit_range"])
+    plot_xlim = vz_cfg.get("plot_xlim", None)
+    plot_ylim = vz_cfg.get("plot_ylim", None)
 
     vz      = events["vz"]
     # Use refmult_lumi if available (bbc/zdc correction baked in via stochastic rounding)
@@ -408,6 +427,7 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
         _plot_refmult_vzbins(
             refmult, vz, vz_bins, "before Vz correction",
             plot_dir / "step3_refmult_vzbins_before.png",
+            xlim=plot_xlim, ylim=plot_ylim,
         )
         print("  Plot: step3_refmult_vzbins_before.png")
     except Exception as e:
@@ -432,6 +452,7 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
         _plot_refmult_vzbins(
             refmult_s1, vz, vz_bins, "after sub-step 1 (h-ratio scaling)",
             plot_dir / "step3_refmult_vzbins_after_s1.png",
+            xlim=plot_xlim, ylim=plot_ylim,
         )
         print("  Plot: step3_refmult_vzbins_after_s1.png")
     except Exception as e:
@@ -442,14 +463,6 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
     n_ok2   = sum(1 for r in fits_s2 if r["success"])
     h0_s2   = get_h_at_zero(fits_s2)
     print(f"    After s1: {n_ok2}/{n_bins} bins fitted, h(Vz=0) = {h0_s2:.3f}")
-
-    # -- QA Plot 3: h vs Vz --
-    try:
-        _plot_h_vz(fits_s1, fits_s2, h0_s1, h0_s2,
-                   plot_dir / "step3_h_vz.png")
-        print("  Plot: step3_h_vz.png")
-    except Exception as e:
-        print(f"  Warning: plot 3 failed: {e}")
 
     # -- Sub-step 2: bin-by-bin ratio reweighting (pure event weight) --
     print("  Sub-step 2: bin-by-bin ratio reweighting...")
@@ -464,10 +477,27 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
             refmult_s1, vz, vz_bins, "after sub-step 2 (weight_vz2 applied)",
             plot_dir / "step3_refmult_vzbins_after_s2.png",
             weights=weight_vz2,
+            xlim=plot_xlim, ylim=plot_ylim,
         )
         print("  Plot: step3_refmult_vzbins_after_s2.png")
     except Exception as e:
         print(f"  Warning: plot 4 failed: {e}")
+
+    # Re-fit h on s2-reweighted distributions for QA Plot 5
+    fits_s2w = fit_shoulder_all_bins(refmult_s1, vz, vz_bins, fit_rng,
+                                     weights=weight_vz2)
+    n_ok2w   = sum(1 for r in fits_s2w if r["success"])
+    h0_s2w   = get_h_at_zero(fits_s2w)
+    print(f"    After s2: {n_ok2w}/{n_bins} bins fitted, h(Vz=0) = {h0_s2w:.3f}")
+
+    # -- QA Plot 5: h vs Vz (all three stages) --
+    try:
+        _plot_h_vz(fits_s1, fits_s2, fits_s2w, h0_s1, h0_s2, h0_s2w,
+                   plot_dir / "step3_h_vz.png",
+                   xlim=plot_xlim, ylim=plot_ylim)
+        print("  Plot: step3_h_vz.png")
+    except Exception as e:
+        print(f"  Warning: plot 5 failed: {e}")
 
     # -- Save --
     events_out = dict(events)
@@ -478,8 +508,10 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
     metrics = {
         "h_at_zero_s1":      float(h0_s1),
         "h_at_zero_s2":      float(h0_s2),
+        "h_at_zero_s2w":     float(h0_s2w),
         "n_bins_fitted_s1":  n_ok,
         "n_bins_fitted_s2":  n_ok2,
+        "n_bins_fitted_s2w": n_ok2w,
         "n_bins_total":      n_bins,
         "weight_vz1_min":    float(weight_vz1.min()),
         "weight_vz1_max":    float(weight_vz1.max()),
@@ -503,12 +535,16 @@ def run_step3_vz_correction(events: dict, config: dict, output_dir: Path) -> dic
               output_dir, "step3_h_fits_s1")
     save_yaml({"h0": float(h0_s2), "fits": _yaml_safe(fits_s2)},
               output_dir, "step3_h_fits_s2")
+    save_yaml({"h0": float(h0_s2w), "fits": _yaml_safe(fits_s2w)},
+              output_dir, "step3_h_fits_s2w")
 
     return {
         "events":  events_out,
         "fits_s1": fits_s1,
         "fits_s2": fits_s2,
+        "fits_s2w": fits_s2w,
         "h0_s1":   h0_s1,
         "h0_s2":   h0_s2,
+        "h0_s2w":  h0_s2w,
         "metrics": metrics,
     }

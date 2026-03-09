@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
 """
-Step 1 pileup rejection via image segmentation (parallel alternative to sigma-clipping).
+Step 1 pileup rejection via image segmentation (SAM2).
 
-Renders the 2D (nBTOFMatch, RefMult) scatter for each Vz bin, then uses a
-vision model to identify the main correlation band and produce polynomial
-cut boundaries — in the same format as the standard step1_cut_params.yaml.
+Renders the 2D (nBTOFMatch, RefMult) scatter for each Vz bin, then uses SAM2
+to segment the main correlation band for event selection.
 
 Outputs go to output/<energy>/step1_image/ — the original step1/ directory
 is never touched.
 
 Usage
 -----
-  # Claude vision (default — requires ANTHROPIC_API_KEY)
-  python3 scripts/step1_image_segment.py --energy 7p7
-
-  # SAM2 (after installation + checkpoint download)
-  python3 scripts/step1_image_segment.py --energy 7p7 --backend sam2 \\
+  python3 scripts/step1_image_segment.py --energy 7p7 \\
       --sam2-checkpoint checkpoints/sam2_hiera_tiny.pt
 
 SAM2 installation
@@ -62,8 +57,8 @@ def main():
     )
     parser.add_argument("--energy", default="7p7",
                         help="Energy tag matching configs/energy_<tag>.yaml (default: 7p7)")
-    parser.add_argument("--backend", default="claude", choices=["claude", "sam2"],
-                        help="Vision backend: 'claude' (default) or 'sam2'")
+    parser.add_argument("--backend", default="sam2", choices=["sam2"],
+                        help="Vision backend: 'sam2' (default)")
     parser.add_argument("--sam2-checkpoint", default=None, metavar="PATH",
                         help="Path to SAM2 .pt checkpoint file (sam2 backend only)")
     parser.add_argument("--sam2-cfg", default="sam2_hiera_t",
@@ -72,8 +67,6 @@ def main():
                         help="SAM2 mask logit threshold (default: 0.0). "
                              "Lower values expand the mask boundary (e.g. -2.0). "
                              "sam2 backend only.")
-    parser.add_argument("--claude-model", default="claude-sonnet-4-6",
-                        help="Claude model ID for vision backend")
     args = parser.parse_args()
 
     base       = Path("output") / args.energy
@@ -112,7 +105,6 @@ def main():
         sam2_checkpoint=args.sam2_checkpoint,
         sam2_cfg=args.sam2_cfg,
         sam2_mask_threshold=args.sam2_threshold,
-        claude_model=args.claude_model,
     )
 
     m = result["metrics"]

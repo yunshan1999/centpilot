@@ -1,0 +1,141 @@
+<mxfile host="app.diagrams.net" modified="2026-03-08" agent="Claude" version="24.0.0">
+  <diagram id="agent-talk" name="CentPilot Overview">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- TITLE -->
+        <mxCell id="title" value="CentPilot — AI-Assisted Centrality Determination" style="text;html=1;fontSize=20;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="300" y="15" width="800" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="STAR BES-II Au+Au  |  Hybrid: Deterministic Pipeline + LLM QA Assistant" style="text;html=1;fontSize=12;align=center;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="350" y="45" width="700" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================ -->
+        <!-- LEFT: USER + LLM AGENT -->
+        <!-- ============================================ -->
+
+        <mxCell id="user" value="&lt;b&gt;Physicist&lt;/b&gt;" style="shape=actor;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="60" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="webui" value="&lt;b&gt;Web UI&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Chat + inline plots&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="140" y="305" width="120" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="agent" value="&lt;b&gt;LLM Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Gemini 2.5-flash&lt;br&gt;22 tools&lt;br&gt;QA + decisions&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="140" y="400" width="120" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="kb" value="&lt;b&gt;Knowledge Base&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;48 PDFs, ChromaDB&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="410" width="80" height="60" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_user_ui" style="" edge="1" parent="1" source="user" target="webui"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_ui_agent" value="chat" style="fontSize=10;" edge="1" parent="1" source="webui" target="agent"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e_agent_kb" style="dashed=1;fontSize=9;" edge="1" parent="1" source="agent" target="kb"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- Human-in-the-loop note -->
+        <mxCell id="hitl" value="&lt;font style=&quot;font-size:9px&quot;&gt;Agent shows data → asks → user approves → agent executes&lt;/font&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=9;" vertex="1" parent="1">
+          <mxGeometry x="30" y="510" width="240" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================ -->
+        <!-- CENTER: PIPELINE STEPS (vertical) -->
+        <!-- ============================================ -->
+
+        <mxCell id="pipe_label" value="Analysis Pipeline" style="text;html=1;fontSize=14;fontStyle=5;align=center;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="370" y="85" width="200" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s0" value="&lt;b&gt;Data Input&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Bad runs + vertex cuts&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="390" y="115" width="160" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s1" value="&lt;b&gt;Step 1: Pileup Rejection&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;σ-clip  &lt;i&gt;or&lt;/i&gt;  SAM2 image-seg&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="370" y="190" width="200" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s2" value="&lt;b&gt;Step 2: Luminosity Correction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;BBC / ZDC rate dependence&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="370" y="265" width="200" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s3" value="&lt;b&gt;Step 3: Vz Correction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;h(Vz) scaling + reweighting&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="370" y="340" width="200" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s4" value="&lt;b&gt;Step 4: Glauber Fit&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;Grid search  &lt;i&gt;or&lt;/i&gt;  MCMC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="370" y="415" width="200" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s5" value="&lt;b&gt;Step 5: Centrality Definition&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;RefMult boundaries + Npart/Ncoll&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="370" y="490" width="200" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="output" value="&lt;b&gt;Centrality Table&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;+ event weights&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="565" width="120" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- Pipeline arrows -->
+        <mxCell id="e01" style="" edge="1" parent="1" source="s0" target="s1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" style="" edge="1" parent="1" source="s1" target="s2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e23" style="" edge="1" parent="1" source="s2" target="s3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e34" style="" edge="1" parent="1" source="s3" target="s4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e45" style="" edge="1" parent="1" source="s4" target="s5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5o" style="" edge="1" parent="1" source="s5" target="output"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- Agent → pipeline connection -->
+        <mxCell id="e_agent_pipe" value="tool calls" style="edgeStyle=orthogonalEdgeStyle;fontSize=10;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" parent="1" source="agent" target="s4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- QA checkpoints (right side arrows) -->
+        <mxCell id="qa1" value="QA" style="text;html=1;fontSize=9;fontStyle=1;fontColor=#82b366;align=center;" vertex="1" parent="1">
+          <mxGeometry x="575" y="195" width="30" height="15" as="geometry"/>
+        </mxCell>
+        <mxCell id="qa2" value="QA" style="text;html=1;fontSize=9;fontStyle=1;fontColor=#d6b656;align=center;" vertex="1" parent="1">
+          <mxGeometry x="575" y="270" width="30" height="15" as="geometry"/>
+        </mxCell>
+        <mxCell id="qa3" value="QA" style="text;html=1;fontSize=9;fontStyle=1;fontColor=#82b366;align=center;" vertex="1" parent="1">
+          <mxGeometry x="575" y="345" width="30" height="15" as="geometry"/>
+        </mxCell>
+        <mxCell id="qa4" value="QA" style="text;html=1;fontSize=9;fontStyle=1;fontColor=#9673a6;align=center;" vertex="1" parent="1">
+          <mxGeometry x="575" y="420" width="30" height="15" as="geometry"/>
+        </mxCell>
+        <mxCell id="qa5" value="QA" style="text;html=1;fontSize=9;fontStyle=1;fontColor=#82b366;align=center;" vertex="1" parent="1">
+          <mxGeometry x="575" y="495" width="30" height="15" as="geometry"/>
+        </mxCell>
+
+        <!-- QA arrows to right column -->
+        <mxCell id="eqa1" style="exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#82b366;" edge="1" parent="1" source="s1" target="qa1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eqa2" style="exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#d6b656;" edge="1" parent="1" source="s2" target="qa2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eqa3" style="exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#82b366;" edge="1" parent="1" source="s3" target="qa3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eqa4" style="exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#9673a6;" edge="1" parent="1" source="s4" target="qa4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eqa5" style="exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#82b366;" edge="1" parent="1" source="s5" target="qa5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- ============================================ -->
+        <!-- RIGHT: QA REVIEW COLUMN -->
+        <!-- ============================================ -->
+
+        <mxCell id="qa_box" value="&lt;b&gt;LLM QA Review&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Summarize metrics&lt;br&gt;Flag anomalies&lt;br&gt;Suggest next action&lt;br&gt;Compare with references&lt;br&gt;&lt;br&gt;&lt;b&gt;Human approves&lt;/b&gt;&lt;br&gt;&lt;b&gt;before proceeding&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="620" y="250" width="170" height="160" as="geometry"/>
+        </mxCell>
+
+        <!-- ============================================ -->
+        <!-- BOTTOM: KEY FEATURES -->
+        <!-- ============================================ -->
+
+        <mxCell id="feat_label" value="Key Design Principles" style="text;html=1;fontSize=13;fontStyle=5;align=left;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="370" y="640" width="250" height="20" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="feat1" value="&lt;font style=&quot;font-size:10px&quot;&gt;✓ All computation is deterministic Python — reproducible &amp; auditable&lt;br&gt;✓ LLM reviews at QA checkpoints — never auto-approves&lt;br&gt;✓ Multiple methods per step — parallel variants coexist on disk&lt;br&gt;✓ Knowledge base — 48 reference documents for context&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#cccccc;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="370" y="665" width="420" height="75" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

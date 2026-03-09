@@ -44,6 +44,8 @@ def plot_step0(
     events_filtered: dict,
     masks: dict,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """
     Plots:
@@ -65,6 +67,10 @@ def plot_step0(
     ax.set_ylabel("Normalized counts")
     ax.set_title("Vz distribution")
     ax.legend()
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
     p = _save(fig, output_dir / "step0_vz.png")
     paths.append(p)
 
@@ -80,6 +86,10 @@ def plot_step0(
     ax.set_ylabel("Counts")
     ax.set_title("RefMult distribution")
     ax.legend()
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
     p = _save(fig, output_dir / "step0_refmult.png")
     paths.append(p)
 
@@ -96,6 +106,8 @@ def plot_step1_2d(
     vz_bin_edges: list,
     cut_params: dict,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """
     2D RefMult vs TOFMatch plots per Vz bin with cut lines overlaid.
@@ -147,6 +159,12 @@ def plot_step1_2d(
     for j in range(n_vz_bins, len(axes)):
         axes[j].set_visible(False)
 
+    if xlim or ylim:
+        for ax_i in axes[:n_vz_bins]:
+            if xlim:
+                ax_i.set_xlim(xlim)
+            if ylim:
+                ax_i.set_ylim(ylim)
     fig.suptitle("TOFMatch-RefMult pileup rejection", fontsize=12)
     p = _save(fig, output_dir / "step1_2d_pileup.png")
     paths.append(p)
@@ -163,7 +181,107 @@ def plot_step1_2d(
     ax.set_ylabel("Counts")
     ax.set_title(f"RefMult before/after pileup cut")
     ax.legend()
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
     p = _save(fig, output_dir / "step1_refmult_1d.png")
+    paths.append(p)
+
+    return paths
+
+
+def plot_step1_image_seg(
+    events: dict,
+    keep_mask: np.ndarray,
+    vz_bin_edges: list,
+    sam2_masks: dict,
+    cut_params: dict,
+    output_dir: Path,
+    contour_color: str = "red",
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
+) -> List[Path]:
+    """
+    Summary plots for SAM2 image-seg pileup rejection.
+    Panel 1: multi-panel 2D RefMult vs TOFMatch with SAM2 contours per Vz bin.
+    Panel 2: 1D RefMult before/after pileup cut.
+    """
+    import matplotlib.colors as mcolors
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+
+    vz  = events["vz"]
+    rm  = events["refmult"]
+    tof = events["tof_match"]
+    n_vz_bins = len(vz_bin_edges) - 1
+
+    # ── Multi-panel 2D with SAM2 contours ─────────────────────────────────
+    ncols = min(3, n_vz_bins)
+    nrows = (n_vz_bins + ncols - 1) // ncols
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4.5 * nrows))
+    axes = np.array(axes).flatten()
+
+    for i in range(n_vz_bins):
+        vz_lo, vz_hi = vz_bin_edges[i], vz_bin_edges[i + 1]
+        label = f"Vz[{vz_lo},{vz_hi}]"
+        mask_vz = (vz >= vz_lo) & (vz < vz_hi)
+
+        ax = axes[i]
+        h = ax.hist2d(tof[mask_vz], rm[mask_vz], bins=[100, 100],
+                      range=[[0, 350], [0, 450]],
+                      cmap="jet", norm=matplotlib.colors.LogNorm())
+        plt.colorbar(h[3], ax=ax)
+        ax.set_xlabel("nBTOFMatch")
+        ax.set_ylabel("RefMult")
+        ax.set_title(f"{label}")
+
+        # Overlay SAM2 contour
+        if label in sam2_masks and label in cut_params:
+            seg_mask = sam2_masks[label]
+            cp = cut_params[label]
+            H, W = seg_mask.shape
+            tof_lo_h = cp.get("tof_range", [0, W])[0]
+            rm_lo_h = cp.get("rm_range", [0, H])[0]
+            # 1-unit bins starting at range origin
+            tof_edges = np.arange(tof_lo_h, tof_lo_h + W + 1, 1)
+            rm_edges = np.arange(rm_lo_h, rm_lo_h + H + 1, 1)
+            t_centres = 0.5 * (tof_edges[:-1] + tof_edges[1:])
+            r_centres = 0.5 * (rm_edges[:-1] + rm_edges[1:])
+            # mask row 0 = rm_edges[-1]; flip so row 0 = low RefMult
+            mask_plot = seg_mask[::-1]
+            ax.contour(t_centres, r_centres, mask_plot.astype(float),
+                       levels=[0.5], colors=[contour_color], linewidths=[1.5])
+
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+
+    for j in range(n_vz_bins, len(axes)):
+        axes[j].set_visible(False)
+
+    fig.suptitle("SAM2 image-seg pileup rejection", fontsize=12)
+    p = _save(fig, output_dir / "sam2_2d_pileup.png")
+    paths.append(p)
+
+    # ── 1D RefMult before/after ───────────────────────────────────────────
+    rm_max = int(rm.max()) + 1
+    bins = np.arange(0, rm_max + 2)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.hist(rm, bins=bins, histtype="step", color="black",
+            label="before pileup cut", log=True)
+    ax.hist(rm[keep_mask], bins=bins, histtype="step", color="red",
+            label="after pileup cut", log=True)
+    ax.set_xlabel("RefMult")
+    ax.set_ylabel("Counts")
+    ax.set_title("RefMult before/after SAM2 pileup cut")
+    ax.legend()
+    if xlim:
+        ax.set_xlim(xlim)
+    p = _save(fig, output_dir / "sam2_refmult_1d.png")
     paths.append(p)
 
     return paths
@@ -179,6 +297,8 @@ def plot_step2_hvz(
     poly_result: Optional[dict],
     label: str,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """
     Plot h vs Vz with optional symmetric poly4 fit overlaid,
@@ -212,6 +332,10 @@ def plot_step2_hvz(
     ax1.set_ylabel("h [shoulder position]")
     ax1.set_title(f"h(Vz) — {label}")
     ax1.legend()
+    if xlim:
+        ax1.set_xlim(xlim)
+    if ylim:
+        ax1.set_ylim(ylim)
 
     ratio     = h_vals / h0
     ratio_err = h_errs / h0
@@ -222,7 +346,10 @@ def plot_step2_hvz(
     ax2.axhline(0.995, color="gray", ls=":", lw=0.8)
     ax2.set_xlabel("Vz (cm)")
     ax2.set_ylabel("h(Vz) / h(Vz=0)")
-    ax2.set_ylim(0.98, 1.02)
+    if not ylim:
+        ax2.set_ylim(0.98, 1.02)
+    if xlim:
+        ax2.set_xlim(xlim)
 
     p = _save(fig, output_dir / f"step2_hvz_{label}.png")
     paths.append(p)
@@ -233,6 +360,8 @@ def plot_step2_ratio_slopes(
     flatness: dict,
     label: str,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """
     Plot the slope of the ratio curve (b) vs Vz center for each bin,
@@ -265,6 +394,10 @@ def plot_step2_ratio_slopes(
     ax.set_ylabel("Slope b [per RefMult unit]")
     ax.set_title(f"Ratio curve slope vs Vz — {label}  "
                  f"({flatness['n_failing']} failing bins in red)")
+    if xlim:
+        ax.set_xlim(xlim)
+    if ylim:
+        ax.set_ylim(ylim)
 
     p = _save(fig, output_dir / f"step2_ratio_slopes_{label}.png")
     paths.append(p)
@@ -278,6 +411,8 @@ def plot_step2_refmult_overlay(
     bin_width: float,
     label: str,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """
     Overlay RefMult distributions for all Vz bins (normalized),
@@ -324,9 +459,15 @@ def plot_step2_refmult_overlay(
     ax1.set_ylabel("Normalized counts")
     ax1.set_title(f"Scaled RefMult — {label}")
     ax2.axhline(1.0, color="black", lw=1)
-    ax2.set_ylim(0.5, 1.5)
+    if not ylim:
+        ax2.set_ylim(0.5, 1.5)
     ax2.set_xlabel("RefMult")
     ax2.set_ylabel("Ratio to Vz=0 bin")
+    if xlim:
+        ax1.set_xlim(xlim)
+        ax2.set_xlim(xlim)
+    if ylim:
+        ax1.set_ylim(ylim)
 
     # Colorbar showing Vz bin center
     sm = mcm.ScalarMappable(cmap=cmap, norm=norm)
@@ -350,8 +491,14 @@ def plot_step4_fit(
     best_params: dict,
     chi2_ndf: float,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
+    fit_range: Optional[tuple] = None,
 ) -> List[Path]:
-    """Overlay data and MC Glauber fit, plus MC/data ratio."""
+    """Overlay data and MC Glauber fit, plus MC/data ratio.
+
+    If fit_range is given, vertical dashed lines mark the fit boundaries.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = []
@@ -362,14 +509,23 @@ def plot_step4_fit(
     ax1.semilogy(bin_centers, data_counts, "k-", lw=1, label="data")
     ax1.semilogy(bin_centers, model_counts, "r-", lw=1, label="Glauber fit")
     ax1.set_ylabel("Counts")
+    fit_range_str = f"  fit range: [{fit_range[0]}, {fit_range[1]}]" if fit_range else ""
     ax1.set_title(
         f"Glauber fit: npp={best_params['npp']:.3f}, "
         f"k={best_params['k']:.3f}, "
         f"x={best_params['x']:.3f}, "
         f"eff={best_params['eff']:.4f}\n"
-        f"χ²/ndf = {chi2_ndf:.3f}"
+        f"χ²/ndf = {chi2_ndf:.3f}{fit_range_str}"
     )
     ax1.legend()
+    if fit_range:
+        for ax in (ax1, ax2):
+            ax.axvline(fit_range[0], color="blue", ls="--", lw=0.8, alpha=0.6)
+            ax.axvline(fit_range[1], color="blue", ls="--", lw=0.8, alpha=0.6)
+    if xlim:
+        ax1.set_xlim(xlim)
+    if ylim:
+        ax1.set_ylim(ylim)
 
     safe_data = np.where(data_counts > 0, data_counts, np.nan)
     ratio = model_counts / safe_data
@@ -378,6 +534,8 @@ def plot_step4_fit(
     ax2.axhline(1.2, color="gray",  ls=":", lw=0.5)
     ax2.axhline(0.8, color="gray",  ls=":", lw=0.5)
     ax2.set_ylim(0.0, 2.5)
+    if xlim:
+        ax2.set_xlim(xlim)
     ax2.set_xlabel("RefMult")
     ax2.set_ylabel("MC / data")
 
@@ -455,28 +613,53 @@ def plot_step4_walker_traces(
 
 def plot_step5_centrality(
     refmult_data: np.ndarray,
-    refmult_mc: np.ndarray,
+    mc_counts: np.ndarray,
+    mc_centers: np.ndarray,
     centrality_table: list,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
+    fit_range: Optional[list] = None,
 ) -> List[Path]:
     """
     1D RefMult with centrality bin boundaries marked.
+    Uses analytical MC histogram (smooth curve) instead of stochastic MC.
+    fit_range: [lo, hi] from step4 Glauber fit — used for MC normalization
+               to stay consistent with step4's MC/data scaling.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = []
 
-    rm_max = max(int(refmult_data.max()), int(refmult_mc.max())) + 1
-    # Start bins at 1: RefMult=0 events from MC (peripheral NBD draws below
-    # trigger threshold) pile up in bin 0 and are absent in data, so showing
-    # that bin creates a misleading spike.
-    bins = np.arange(1, rm_max + 2)
+    # Data histogram with same binning as analytical MC
+    bins = np.arange(1, int(mc_centers[-1]) + 2)
+    centers = 0.5 * (bins[:-1] + bins[1:])
+    h_data, _ = np.histogram(refmult_data, bins=bins)
+
+    # Analytical MC — trim to same range (skip bin 0)
+    # mc_centers starts at 0.5 (bin 0), we want from bin 1
+    mc_start = 1  # skip RefMult=0
+    mc_end = min(len(mc_counts), len(centers) + mc_start)
+    h_mc = mc_counts[mc_start:mc_end]
+    # Pad if needed
+    if len(h_mc) < len(centers):
+        h_mc = np.concatenate([h_mc, np.zeros(len(centers) - len(h_mc))])
+    else:
+        h_mc = h_mc[:len(centers)]
+
+    # Normalize MC to data using fit range (same as step4)
+    if fit_range is not None:
+        norm_mask = (centers >= fit_range[0]) & (centers <= fit_range[1])
+    else:
+        norm_mask = centers > 50
+    d_norm = h_data[norm_mask].sum()
+    m_norm = h_mc[norm_mask].sum()
+    scale = d_norm / max(m_norm, 1)
+    h_mc_scaled = h_mc * scale
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.hist(refmult_data, bins=bins, histtype="step", color="black",
-            log=True, label="data (Vz corr)")
-    ax.hist(refmult_mc[refmult_mc >= 1], bins=bins, histtype="step", color="red",
-            log=True, label="Glauber MC", alpha=0.7)
+    ax.semilogy(centers, h_data, "k-", lw=1, label="data (Vz corr)")
+    ax.semilogy(centers, h_mc_scaled, "r-", lw=1, alpha=0.7, label="Glauber MC (analytical)")
 
     # Centrality bin boundaries
     for row in centrality_table:
@@ -490,6 +673,8 @@ def plot_step5_centrality(
     ax.set_ylabel("Counts")
     ax.set_title("Centrality definition")
     ax.legend()
+    ax.set_xlim(xlim if xlim else [0, int(centers[-1]) + 10])
+    ax.set_ylim(ylim if ylim else [1e-1, None])
 
     p = _save(fig, output_dir / "step5_centrality.png")
     paths.append(p)
@@ -500,6 +685,8 @@ def plot_step5_centrality(
 def plot_step5_trigger_eff(
     trigger_eff: dict,
     output_dir: Path,
+    xlim: Optional[list] = None,
+    ylim: Optional[list] = None,
 ) -> List[Path]:
     """Trigger efficiency MC/data ratio and fit."""
     output_dir = Path(output_dir)
@@ -520,8 +707,8 @@ def plot_step5_trigger_eff(
     ax.set_title(f"Trigger efficiency correction  "
                  f"χ²/ndf = {trigger_eff.get('chi2_ndf', np.nan):.2f}")
     ax.legend()
-    ax.set_xlim(0, 120)
-    ax.set_ylim(0, 2.5)
+    ax.set_xlim(xlim if xlim else [0, max(trigger_eff["rm_grid"]) + 10])
+    ax.set_ylim(ylim if ylim else [0, 2.5])
 
     p = _save(fig, output_dir / "step5_trigger_eff.png")
     paths.append(p)
