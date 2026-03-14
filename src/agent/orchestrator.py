@@ -204,7 +204,7 @@ class Orchestrator:
 
         self.chat = self.model.start_chat(history=history)
 
-    def send(self, user_message: str) -> dict:
+    def send(self, user_message: str, status_cb=None) -> dict:
         """
         Send a user message, execute tool loop, return final response.
 
@@ -213,6 +213,13 @@ class Orchestrator:
           - "images": list of {"mime_type", "data"} for inline images
           - "timing": list of {"phase", "detail", "duration_s"} entries
         """
+        def _emit(event: dict) -> None:
+            if status_cb:
+                try:
+                    status_cb(event)
+                except Exception:
+                    pass
+
         self.session.log_message("user", user_message)
         images = []
         kb_refs = []
@@ -220,7 +227,9 @@ class Orchestrator:
         t_total = time.monotonic()
 
         t0 = time.monotonic()
+        _emit({"phase": "llm", "state": "start", "detail": "initial"})
         response = self.chat.send_message(user_message)
+        _emit({"phase": "llm", "state": "end", "detail": "initial"})
         timing.append({"phase": "llm", "detail": "initial", "duration_s": round(time.monotonic() - t0, 2)})
 
         # Tool-use loop
@@ -232,10 +241,12 @@ class Orchestrator:
             fr = getattr(candidate, 'finish_reason', None)
             if fr == 6:  # MALFORMED_FUNCTION_CALL
                 t0 = time.monotonic()
+                _emit({"phase": "llm", "state": "start", "detail": f"retry_malformed_{loop_i}"})
                 response = self.chat.send_message(
                     "Your previous function call was malformed. "
                     "Please retry with correct parameter types."
                 )
+                _emit({"phase": "llm", "state": "end", "detail": f"retry_malformed_{loop_i}"})
                 timing.append({"phase": "llm", "detail": f"retry_malformed_{loop_i}", "duration_s": round(time.monotonic() - t0, 2)})
                 continue
 
@@ -251,8 +262,10 @@ class Orchestrator:
             for part in fn_calls:
                 fc = part.function_call
                 t0 = time.monotonic()
+                _emit({"phase": "tool", "state": "start", "detail": fc.name})
                 result = dispatch_tool(fc.name, dict(fc.args), self.session)
                 dt = round(time.monotonic() - t0, 2)
+                _emit({"phase": "tool", "state": "end", "detail": fc.name, "duration_s": dt})
                 timing.append({"phase": "tool", "detail": fc.name, "duration_s": dt})
 
                 # Handle image results from view_plot (single image)
@@ -290,7 +303,9 @@ class Orchestrator:
                 ))
 
             t0 = time.monotonic()
+            _emit({"phase": "llm", "state": "start", "detail": f"after_tools_{loop_i}"})
             response = self.chat.send_message(fn_response_parts)
+            _emit({"phase": "llm", "state": "end", "detail": f"after_tools_{loop_i}"})
             timing.append({"phase": "llm", "detail": f"after_tools_{loop_i}", "duration_s": round(time.monotonic() - t0, 2)})
 
         # Extract final text
