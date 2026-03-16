@@ -13,6 +13,7 @@ import json
 import os
 import signal
 import sys
+import queue
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
@@ -155,10 +156,33 @@ async def chat(req: ChatRequest):
     async def generate():
         loop = asyncio.get_event_loop()
         try:
-            # Run blocking Gemini call in thread pool
-            result = await loop.run_in_executor(
-                executor, _orchestrator.send, req.message
-            )
+            status_q: "queue.Queue[dict]" = queue.Queue()
+
+            # Run blocking Gemini call in thread pool with status callbacks
+            def _run_send():
+                return _orchestrator.send(
+                    req.message,
+                    status_cb=lambda ev: status_q.put(ev),
+                )
+
+            future = loop.run_in_executor(executor, _run_send)
+
+            # Stream status updates while the work runs
+            while True:
+                drained = False
+                while True:
+                    try:
+                        ev = status_q.get_nowait()
+                        drained = True
+                        yield f"data: {json.dumps({'type': 'status', **ev})}\n\n"
+                    except queue.Empty:
+                        break
+                if future.done():
+                    break
+                if not drained:
+                    await asyncio.sleep(0.1)
+
+            result = await future
             # Send text
             yield f"data: {json.dumps({'type': 'text', 'content': result['text']})}\n\n"
 

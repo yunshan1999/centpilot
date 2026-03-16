@@ -507,6 +507,78 @@ const loadingEl = document.getElementById('loading');
 const cancelBtn = document.getElementById('cancel-btn');
 
 let sessionActive = false;
+let loadingTimer = null;
+let loadingStart = 0;
+let sawFirstChunk = false;
+let statusText = 'Waiting for response…';
+
+function setLoading(text) {
+  loadingEl.textContent = text;
+}
+
+function tickLoading() {
+  const elapsed = Math.floor((Date.now() - loadingStart) / 1000);
+  setLoading(`${statusText} ${elapsed}s`);
+}
+
+function startLoadingStatus() {
+  loadingStart = Date.now();
+  sawFirstChunk = false;
+  statusText = 'Waiting for response…';
+  loadingEl.classList.add('active');
+  if (loadingTimer) clearInterval(loadingTimer);
+  tickLoading();
+  loadingTimer = setInterval(tickLoading, 1000);
+}
+
+function stopLoadingStatus() {
+  if (loadingTimer) clearInterval(loadingTimer);
+  loadingTimer = null;
+  loadingEl.classList.remove('active');
+}
+
+function handleStatusEvent(data) {
+  const phase = data.phase || 'status';
+  const state = data.state || '';
+  const detail = data.detail || '';
+
+  const friendlyToolName = (name) => {
+    const map = {
+      run_pileup: 'Checking pileup',
+      run_vz_correction: 'Correcting Vz',
+      run_glauber_fit: 'Fitting Glauber model',
+      run_centrality: 'Building centrality table',
+      check_lumi_dependence: 'Checking luminosity',
+      apply_lumi_correction: 'Applying luminosity correction',
+      get_pipeline_status: 'Checking pipeline status',
+      view_plot: 'Preparing plot',
+    };
+    return map[name] || name;
+  };
+
+  const friendlyLLMDetail = (d) => {
+    if (!d) return 'Thinking';
+    if (d.startsWith('after_tools')) return 'Summarizing results';
+    if (d.startsWith('retry_malformed')) return 'Retrying a tool call';
+    if (d === 'initial') return 'Thinking';
+    return 'Thinking';
+  };
+
+  const friendlyState = (s) => {
+    if (s === 'start') return 'now';
+    if (s === 'end') return 'done';
+    return s || 'in progress';
+  };
+
+  if (phase === 'tool') {
+    statusText = `${friendlyToolName(detail)}… ${friendlyState(state)}`;
+  } else if (phase === 'llm') {
+    statusText = `${friendlyLLMDetail(detail)}…`;
+  } else {
+    statusText = `Working on it…`;
+  }
+  tickLoading();
+}
 
 async function startSession() {
   const energy = document.getElementById('energy-select').value;
@@ -753,7 +825,7 @@ async function sendMessage() {
   inputEl.style.height = 'auto';
   sendBtn.disabled = true;
   cancelBtn.style.display = 'inline-block';
-  loadingEl.classList.add('active');
+  startLoadingStatus();
 
   try {
     const res = await fetch('/api/chat', {
@@ -778,13 +850,30 @@ async function sendMessage() {
         try {
           const data = JSON.parse(line.slice(6));
           if (data.type === 'text') {
+            if (!sawFirstChunk) {
+              sawFirstChunk = true;
+              statusText = 'Streaming response…';
+              tickLoading();
+            }
             addMessage('assistant', data.content);
           } else if (data.type === 'image') {
+            if (!sawFirstChunk) {
+              sawFirstChunk = true;
+              statusText = 'Streaming response…';
+              tickLoading();
+            }
             addImage(data.data, data.mime_type, data.path || '');
           } else if (data.type === 'kb_reference') {
+            if (!sawFirstChunk) {
+              sawFirstChunk = true;
+              statusText = 'Streaming response…';
+              tickLoading();
+            }
             addKbReference(data);
           } else if (data.type === 'timing') {
             addTiming(data.entries);
+          } else if (data.type === 'status') {
+            handleStatusEvent(data);
           } else if (data.type === 'error') {
             addMessage('error', data.content);
           }
@@ -799,7 +888,7 @@ async function sendMessage() {
   } finally {
     sendBtn.disabled = false;
     cancelBtn.style.display = 'none';
-    loadingEl.classList.remove('active');
+    stopLoadingStatus();
     inputEl.focus();
   }
 }
